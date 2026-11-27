@@ -18,7 +18,7 @@ function __archivectl_args --argument-names want --description 'dir: the directo
         switch $word
             case -C
                 test -z "$command"; and set skip C
-            case --to --mount --scratch --repo --older --newer --first --last
+            case --to --mount --from --scratch --repo --older --newer --first --last
                 set skip value
             case '-*'
             case '*'
@@ -89,6 +89,7 @@ complete -c archivectl -n '__fish_seen_subcommand_from init initialise' -l store
 complete -c archivectl -n '__fish_seen_subcommand_from create' -s n -l dry-run -d 'Report what would be renamed and archived and write nothing.'
 complete -c archivectl -n '__fish_seen_subcommand_from create' -s m -l message -x -d 'Keep <text> with the archive as its comment.'
 complete -c archivectl -n '__fish_seen_subcommand_from create' -l stats -d 'Also print the statistics borg gives.'
+complete -c archivectl -n '__fish_seen_subcommand_from create' -l from -x -a '(__fish_complete_directories (commandline -ct))' -d 'Archive <dir> instead, and no parent source.'
 complete -c archivectl -n '__fish_seen_subcommand_from list' -l human-readable -d 'Sizes in K, M, G, T instead of bytes.'
 complete -c archivectl -n '__fish_seen_subcommand_from list' -l older -x -d 'Only the archives older than N days.'
 complete -c archivectl -n '__fish_seen_subcommand_from list' -l newer -x -d 'Only the archives newer than N days.'

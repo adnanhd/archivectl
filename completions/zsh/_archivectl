@@ -76,6 +76,7 @@ _archivectl() {
             '(-n --dry-run)'{-n,--dry-run}'[Report what would be renamed and archived and write nothing.]' \
             '(-m --message)'{-m,--message}'[Keep <text> with the archive as its comment.]:text:' \
             '--stats[Also print the statistics borg gives.]' \
+            '--from[Archive <dir> instead, and no parent source.]:directory:_files -/' \
             '(-h --help)'{-h,--help}'[Print the help of create.]' ;;
         (status|check) _arguments \
             '(-h --help)'{-h,--help}'[Print the help of the command.]' ;;

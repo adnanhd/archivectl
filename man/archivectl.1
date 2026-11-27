@@ -33,7 +33,7 @@ standard error.
 Every command that writes takes
 .B \-n
 to only report what it would do.
-Run it in the backed-up directory or below it, or name that with
+Run it in the source or below it, or name that with
 .BR \-C .
 .SH EXAMPLES
 .EX
@@ -62,7 +62,7 @@ Keep the passphrase out of pass.
 \fB\-\-store\-passphrase\fR
 Keep the passphrase of an older source in pass.
 .PD
-.SS "archivectl create [\-n] [\-m <text>] [\-\-stats]"
+.SS "archivectl create [\-n] [\-m <text>] [\-\-stats] [\-\-from <dir>]"
 .PP
 Archive the source into a new archive and print its record. A source in a parent directory that does not leave it out is then archived too.
 .PD 0
@@ -75,6 +75,9 @@ Keep <text> with the archive as its comment.
 .TP 22n
 \fB\-\-stats\fR
 Also print the statistics borg gives.
+.TP 22n
+\fB\-\-from\fR <dir>
+Archive <dir> instead, and no parent source.
 .PD
 .SS "archivectl status"
 .PP

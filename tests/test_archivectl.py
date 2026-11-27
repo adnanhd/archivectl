@@ -93,7 +93,8 @@ def listings(populated: Sandbox) -> dict[Path, str]:
 def draw_options(data: st.DataObject, verb: str, box: Sandbox) -> list[str]:
     """-n or --dry-run among a drawn subset of VERB's other options, values filled in."""
     values = {"--to": str(box.root / "elsewhere"), "--mount": str(box.root / "mountpoint"),
-              "--repo": str(box.root / "other-repository"), "-m": "a note", "--message": "a note"}
+              "--repo": str(box.root / "other-repository"), "-m": "a note", "--message": "a note",
+              "--from": str(box.source / "plain")}
     others = [(name, takes) for name, takes in OPTIONS[verb] if name not in ("-n", "--dry-run")]
     chosen = data.draw(st.lists(st.sampled_from(others), unique=True)) if others else []
     groups = [[name, values[name]] if takes else [name] for name, takes in chosen]
@@ -186,6 +187,7 @@ WRONG = [
     (["restore", "--to"], None, 2, "--to needs a directory"),
     (["restore", "--mount"], None, 2, "--mount needs a directory"),
     (["diff", "--scratch"], None, 2, "--scratch needs a directory"),
+    (["create", "--from"], None, 2, "--from needs a directory"),
     (["init", "--repo"], None, 2, "--repo needs a repository location"),
     (["delete", "1"], "1\n", 2, "not both"),
 ]
@@ -576,6 +578,24 @@ def test_create_skips_a_parent_whose_ignore_file_leaves_this_source_out(sandbox:
     created = sandbox.run_ok("create", cwd=sub)
     assert created.stdout == sandbox.run_ok("list", cwd=sub).stdout != ""
     assert sandbox.run_ok("list").stdout == ""
+
+
+def test_create_from_archives_that_directory_with_this_sources_ignore_file_and_no_parent(sandbox: Sandbox) -> None:
+    inner = sandbox.source / "inner"
+    sandbox.initialise()
+    sandbox.initialise(inner)
+    (inner / IGNORE).write_text("*.log\n")
+    (sandbox.source / "plain" / "x.log").write_text("left out\n")
+    sandbox.run_ok("create", cwd=inner)
+    parent = sandbox.run_ok("list").stdout
+    created = sandbox.run_ok("create", "--from", "../plain", cwd=inner)
+    assert record_names(created.stdout) == ["2"] and "parent" not in created.stderr
+    assert created.stdout == sandbox.run_ok("list", "--last", "1", cwd=inner).stdout
+    sandbox.run_ok("restore", "--to", str(sandbox.root / "out"), "2", cwd=inner)
+    assert sorted(path.name for path in (sandbox.root / "out").iterdir()) == ["p.txt"]
+    missing = sandbox.run("create", "--from", "missing", cwd=inner)
+    assert (missing.returncode, missing.stdout) == (1, "") and "no directory" in missing.stderr
+    assert sandbox.run_ok("list").stdout == parent
 
 
 def test_the_log_names_files_borg_could_not_read_and_not_its_messages(sandbox: Sandbox) -> None:
