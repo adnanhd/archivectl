@@ -19,7 +19,7 @@ make test           # pytest and Hypothesis, in scratch directories
 archivectl [-C <dir>] <command> [<options>]
 
 init [-n] [--repo <url>] [--no-pass] [--store-passphrase] [<path>]
-create [-n] [-m <text>] [--stats] [--from <dir>]
+create [-n] [-m <text>] [--stats]
 status
 list [--human-readable] [--older N] [--newer N] [--first N] [--last N]
 delete [-n] [<id>...]
@@ -30,7 +30,7 @@ export-key [--paper]
 change-passphrase [-n]
 ```
 
-`initialise` is an alias of `init`. An archive is named `N_YYYY-MM-DD_HHMMSS`; a number is never given out again after a delete, the last one kept in `~/.local/state/archivectl/<repository>.sequence`. `list` prints one tab-separated record per archive (number, date, size, files, the size deleting it frees, comment), and `delete` takes ids as arguments or reads them from stdin. `create` then also archives the nearest source in a parent directory, unless its ignore file leaves this source out; `create --from <dir>` archives `<dir>` in place of the source, and no parent. Without a command, `archivectl` prints the status of the source here and the help. `-n` reports and writes nothing.
+`initialise` is an alias of `init`. An archive is named `N_YYYY-MM-DD_HHMMSS`; a number is never given out again after a delete, the last one kept in `~/.local/state/archivectl/<repository>.sequence`. `list` prints one tab-separated record per archive (number, date, size, files, the size deleting it frees, comment), and `delete` takes ids as arguments or reads them from stdin. `create` then also archives the nearest source in a parent directory, unless its ignore file leaves this source out. Without a command, `archivectl` prints the status of the source here and the help. `-n` reports and writes nothing.
 
 ## Configuration
 

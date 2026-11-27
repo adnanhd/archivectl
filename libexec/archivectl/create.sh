@@ -3,7 +3,7 @@
 show_help() {
     cat <<'HELP'
 Usage:
-  archivectl create [-n] [-m <text>] [--stats] [--from <dir>]
+  archivectl create [-n] [-m <text>] [--stats]
 
 Archive the source into a new archive and print its record. A source
 in a parent directory that does not leave it out is then archived too.
@@ -12,13 +12,12 @@ Options:
   -n, --dry-run         List on standard error what would be archived.
   -m, --message <text>  Keep <text> with the archive as its comment.
   --stats               Also print the statistics borg gives.
-  --from <dir>          Archive <dir> instead, and no parent source.
 HELP
     exit 0
 }
 
 run() {
-    local status=0 parent=0 STATS=false from=""
+    local status=0 parent=0 STATS=false
     local -a args=("$@")
     DRY_RUN=false
     COMMENT=()
@@ -31,11 +30,6 @@ run() {
                 shift
                 ;;
             --stats) STATS=true ;;
-            --from)
-                [ $# -gt 1 ] || die "--from needs a directory." $EXIT_INVALID_ARGS
-                from=$(realpath -m -- "$2")
-                shift
-                ;;
             -h|--help) show_help ;;
             *) die "create: unknown argument '$1'" $EXIT_INVALID_ARGS ;;
         esac
@@ -43,7 +37,6 @@ run() {
     done
     set -- "${args[@]}"
     enter_repository SOURCE_DIR BORG_REPO
-    [ -z "$from" ] || SOURCE_DIR="$from"
     build_exclude_params borg
     # borg runs in SOURCE_DIR, entered here, so that a failure to enter it
     # is not taken for one of borg's
@@ -60,7 +53,7 @@ run() {
     else
         archive_source
     fi
-    if [ -z "$from" ] && ! left_out_by_parent; then
+    if ! left_out_by_parent; then
         create_in_parent "$@" || parent=$?
     fi
     [ "$status" -eq 0 ] || return "$status"

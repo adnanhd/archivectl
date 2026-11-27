@@ -28,7 +28,7 @@ standard error.
 Every command that writes takes
 .B \-n
 to only report what it would do.
-Run it in the source or below it, or name that with
+Run it in the backed-up directory or below it, or name that with
 .BR \-C .
 .SH EXAMPLES
 .EX
