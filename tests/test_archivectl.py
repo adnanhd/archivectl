@@ -559,6 +559,25 @@ def test_create_without_its_source_fails_and_still_creates_in_the_parent(sandbox
     assert len(record_names(sandbox.run_ok("list").stdout)) == 1
 
 
+# A line of src's ignore file, and whether it leaves src/inner/sub, a source of its own, out of src.
+PARENT_IGNORES = [("/inner", True), ("inner/", True), ("sub", True), ("pf:inner/sub", True), ("fm:inner", True),
+                  ("/sub", False), ("/inne", False), ("/inner/b.txt", False), ("pf:inner/su", False)]
+
+
+def test_create_skips_a_parent_whose_ignore_file_leaves_this_source_out(sandbox: Sandbox) -> None:
+    sub = sandbox.source / "inner" / "sub"
+    sandbox.initialise()
+    sandbox.initialise(sub)
+    for line, left_out in PARENT_IGNORES:
+        (sandbox.source / IGNORE).write_text(line + "\n")
+        result = sandbox.run_ok("create", "-n", cwd=sub)
+        assert ("creating in the parent" in result.stderr) != left_out, line
+    (sandbox.source / IGNORE).write_text("/inner\n")
+    created = sandbox.run_ok("create", cwd=sub)
+    assert created.stdout == sandbox.run_ok("list", cwd=sub).stdout != ""
+    assert sandbox.run_ok("list").stdout == ""
+
+
 def test_the_log_names_files_borg_could_not_read_and_not_its_messages(sandbox: Sandbox) -> None:
     (sandbox.source / "C dir").mkdir()
     (sandbox.source / "C dir/secret").write_text("unreadable\n")

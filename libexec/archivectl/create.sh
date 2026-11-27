@@ -5,8 +5,8 @@ show_help() {
 Usage:
   archivectl create [-n] [-m <text>] [--stats]
 
-Archive the source into a new archive and print its record. A backup
-source in a parent directory is then archived too.
+Archive the source into a new archive and print its record. A source
+in a parent directory that does not leave it out is then archived too.
 
 Options:
   -n, --dry-run         List on standard error what would be archived.
@@ -53,9 +53,49 @@ run() {
     else
         archive_source
     fi
-    create_in_parent "$@" || parent=$?
+    if ! left_out_by_parent; then
+        create_in_parent "$@" || parent=$?
+    fi
     [ "$status" -eq 0 ] || return "$status"
     return "$parent"
+}
+
+# left_out_by_parent: whether the ignore file of the nearest backup source
+# in a parent directory leaves this source out, so that an archive made
+# there would not hold it
+left_out_by_parent() {
+    local parent source
+    [ "$REPO_ROOT" != / ] || return 1
+    parent=$(find_repo_root "$(dirname "$REPO_ROOT")" "$CONFIG") || return 1
+    source=$(cd -- "$REPO_ROOT" && realpath -m -- "$SOURCE_DIR") || return 1
+    ( excluded_by "$parent" "$source" ) 2>/dev/null || return 1
+    say "$parent leaves $REPO_ROOT out, so no archive is made there"
+}
+
+# excluded_by PARENT SOURCE: whether the exclusions of the backup source in
+# PARENT leave out SOURCE or a directory above it. borg walks from PARENT's
+# source down to SOURCE alone, a dry run that opens no repository; run in a
+# subshell, as it reads PARENT's configuration.
+excluded_by() {
+    local path listing walked="" pattern="" closing="" name
+    local -a names escaped checks=()
+    REPO_ROOT="$1"
+    cd -- "$REPO_ROOT" && source "./$CONFIG" && cd -- "$SOURCE_DIR" || return 1
+    path=$(realpath -m --relative-to=. -- "$2") || return 1
+    case "$path" in .|..|../*) return 1 ;; esac
+    build_exclude_params borg
+    IFS=/ read -ra names <<<"$path"
+    IFS=/ read -ra escaped <<<"$(sed 's/[][\.^$*+?{}|()]/\\&/g' <<<"$path")"
+    for name in "${names[@]}"; do
+        walked="${walked:+$walked/}$name"
+        checks+=(-e "x $walked")
+    done
+    for name in "${escaped[@]}"; do
+        if [ -z "$pattern" ]; then pattern="$name"; else pattern+="(/$name"; closing+=")?"; fi
+    done
+    listing=$(borg create --dry-run --list "${EXCLUDE_PARAMS[@]}" --exclude "re:^(?!$pattern$closing\$)" \
+        "$BORG_REPO::$PROG" -- "${names[0]}" 2>&1) || true
+    grep -Fxq "${checks[@]}" <<<"$listing"
 }
 
 # is_warning STATUS: whether STATUS is one of borg's warnings, 1 or 100 to 127
