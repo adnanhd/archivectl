@@ -1,84 +1,112 @@
-# archivectl restore: extract an archive, or paths in it, or mount it
+# archivectl restore: extract files of the logical archive
 
 show_help() {
     cat <<'HELP'
 Usage:
-  archivectl restore [-n] [--to <dir> | --mount <dir>] <id> [<path>...]
+  archivectl restore [-n] [--to <dir>] [--host <h>] [--within <days>d] [--older <days>d] [--max <size>] [<path>...]
 
-Extract archive <id>, or the given paths in it, into the source, but no
-.archivectl file. A mount needs FUSE; borg umount <dir> unmounts it.
+Extract the newest version of each file the filters select, whichever
+host stored it, into the source, or the paths given or piped in, as list
+prints them. With no filter, the FILTER lines of this host select. A path
+two hosts stored with different content is written twice: the newest at
+its name, the other at <name>.<host>. A file here whose content the index
+does not hold is kept and not written over.
 
 Options:
-  -n, --dry-run  Report what would be done and write nothing.
-  --to <dir>     Extract into <dir> instead.
-  --mount <dir>  Mount the archive at <dir> instead.
+  -n, --dry-run     Report what would be extracted and write nothing.
+  --to <dir>        Extract into <dir> instead.
+  --host <h>        Only the files host <h> stored.
+  --within <days>d  Only the files changed in the last <days> days.
+  --older <days>d   Only the files unchanged in the last <days> days.
+  --max <size>      Only the newest files, by mtime, up to <size>, as 1G.
 HELP
     exit 0
 }
 
 run() {
-    local name="" target="" mount="" DRY_RUN=false path
-    local -a paths=()
+    local cwd plan
+    local -a rest=()
+    cwd=$(pwd)
+    PROGRESS=restore PIPED=false DRY_RUN=false TARGET=""
     while [ $# -gt 0 ]; do
         case "$1" in
             -n|--dry-run) DRY_RUN=true ;;
             --to)
                 [ $# -gt 1 ] || die "--to needs a directory." $EXIT_INVALID_ARGS
-                target=$(realpath -m -- "$2")
+                TARGET=$(realpath -m -- "$2")
                 shift
                 ;;
-            --mount)
-                [ $# -gt 1 ] || die "--mount needs a directory." $EXIT_INVALID_ARGS
-                mount=$(realpath -m -- "$2")
-                shift
-                ;;
-            -h|--help) show_help ;;
-            -*) die "restore: unknown option '$1'" $EXIT_INVALID_ARGS ;;
-            *)
-                path="${1#/}"
-                if [ -z "$name" ]; then name="$1"; else paths+=("${path#./}"); fi
-                ;;
+            *) rest+=("$1") ;;
         esac
         shift
     done
-    [ -n "$name" ] || die "restore needs an archive id." $EXIT_INVALID_ARGS
-    [ -z "$target" ] || [ -z "$mount" ] || die "--to and --mount exclude each other." $EXIT_INVALID_ARGS
+    set -- "${rest[@]}"
+    parse_filter_options "$@"
     enter_repository SOURCE_DIR BORG_REPO
-    require_archive "$name"
-    if [ -n "$mount" ]; then
-        mount_archive "${NAMES[0]}" "$mount" "${paths[@]}"
-    else
-        extract_archive "${NAMES[0]}" "${target:-$(realpath -m -- "$SOURCE_DIR")}" "${paths[@]}"
-    fi
+    this_host
+    read_paths "$cwd" "${FILTER_ARGS[@]}"
+    [ "$PIPED" = false ] || [ -n "$PATHS" ] || return 0
+    given_clause
+    TARGET="${TARGET:-$(realpath -m -- "$REPO_ROOT/$SOURCE_DIR")}"
+    ENTRIES=$(index_entries)
+    plan=$(view <<<"$ENTRIES" | select_rows "${CLAUSES[@]}" | targets)
+    [ -n "$plan" ] || return 0
+    [ "$DRY_RUN" = true ] || open_log
+    extract_plan "$plan"
 }
 
-# extract_archive NAME DIR [PATH...]: extract archive NAME, or PATHs in it,
-# into DIR, leaving out every configuration and ignore file, so that a
-# restore never turns the source back to the settings it had when NAME was made
-extract_archive() {
-    local name="$1" target="$2" config="re:(^|/)(${CONFIG//./\\.}|${IGNORE//./\\.})\$"
-    shift 2
-    if [ "$DRY_RUN" = true ]; then
-        say "would restore archive ${NUMBERS[0]} into $target"
-        borg extract --dry-run --list --exclude "$config" "$BORG_REPO::$name" "$@" >&2
-        return 0
-    fi
-    open_log
-    mkdir -p "$target"
-    ( cd "$target" && borg extract --exclude "$config" "$BORG_REPO::$name" "$@" ) >&2
-    say "restored archive ${NUMBERS[0]} into $target"
+# targets: each view row read on stdin as "target<TAB>row": the first row
+# of a path goes to the path, each other to <path>.<host>
+targets() {
+    LC_ALL=C awk -F '\t' -v OFS='\t' '{ print ($1 == last ? $1 "." $2 : $1), $0; last = $1 }'
 }
 
-# mount_archive NAME DIR [PATH...]: mount archive NAME, or PATHs in it, at DIR
-mount_archive() {
-    local name="$1" mount="$2"
-    shift 2
-    if [ "$DRY_RUN" = true ]; then
-        say "would mount archive ${NUMBERS[0]} at $mount"
-        return 0
+# known PATH SHA: whether the index holds SHA for PATH
+known() {
+    LC_ALL=C awk -F '\t' -v p="$1" -v s="$2" '$1 == p && $6 == s { found = 1; exit } END { exit !found }' <<<"$ENTRIES"
+}
+
+# extract_plan PLAN: extract each row of PLAN, "target<TAB>path<TAB>host
+# <TAB>archive<TAB>mtime<TAB>size<TAB>sha256", into TARGET, an archive at
+# a time, into a scratch directory there first
+extract_plan() {
+    local target path host archive mtime size sha file here archives name
+    local -a wanted
+    scratch=""
+    archives=$(cut -f4 <<<"$1" | LC_ALL=C sort -u)
+    if [ "$DRY_RUN" = false ]; then
+        mkdir -p -- "$TARGET"
+        scratch=$(mktemp -d "$TARGET/.$PROG-restore.XXXXXX")
+        trap 'rm -rf -- "$scratch"' EXIT
     fi
-    open_log
-    mkdir -p "$mount"
-    borg mount "$BORG_REPO::$name" "$mount" "$@"
-    say "mounted archive ${NUMBERS[0]} at $mount; unmount it with borg umount $mount"
+    for name in $archives; do
+        wanted=()
+        while IFS=$'\t' read -r target path host archive mtime size sha; do
+            [ "$archive" = "$name" ] || continue
+            file="$TARGET/$(raw "$target")"
+            here=""
+            [ ! -f "$file" ] || here=$(sha256sum -- "$file" | cut -c1-64)
+            if [ "$here" = "$sha" ]; then
+                continue
+            elif [ -e "$file" ] && { [ -z "$here" ] || ! known "$target" "$here"; }; then
+                say "kept $(raw "$target"): its content here is in no archive"
+                continue
+            elif [ "$DRY_RUN" = true ]; then
+                say "would restore $(raw "$target") from archive $archive of $host"
+                continue
+            fi
+            wanted+=("pp:$(raw "$path")")
+        done <<<"$1"
+        [ "$DRY_RUN" = false ] && [ ${#wanted[@]} -gt 0 ] || continue
+        mkdir -p -- "$scratch/$name"
+        ( cd -- "$scratch/$name" && borg extract "$BORG_REPO::$name" "${wanted[@]}" ) >&2
+        while IFS=$'\t' read -r target path host archive mtime size sha; do
+            [ "$archive" = "$name" ] && [ -f "$scratch/$name/$(raw "$path")" ] || continue
+            file="$TARGET/$(raw "$target")"
+            [ ! -f "$file" ] || [ "$(sha256sum -- "$file" | cut -c1-64)" != "$sha" ] || continue
+            mkdir -p -- "$(dirname -- "$file")"
+            cp -p -- "$scratch/$name/$(raw "$path")" "$file"
+            say "restored $(raw "$target") from archive $archive of $host"
+        done <<<"$1"
+    done
 }
