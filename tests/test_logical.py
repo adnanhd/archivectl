@@ -1,0 +1,242 @@
+"""The logical archive: store, list, restore, release and index across hosts."""
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import subprocess
+import time
+from pathlib import Path
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from conftest import Sandbox
+
+
+def write(path: Path, text: str, age_days: float = 0) -> None:
+    """TEXT into PATH, its mtime AGE_DAYS ago."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    moment = time.time() - age_days * 86400
+    os.utime(path, (moment, moment))
+
+
+def records(text: str) -> list[list[str]]:
+    return [line.split("\t") for line in text.splitlines()]
+
+
+def sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def as_host(box: Sandbox, host: str, *args: str, cwd: Path | None = None, stdin: str | None = None,
+            ok: bool = True):
+    box.env["ARCHIVECTL_HOST"] = host
+    return box.run_ok(*args, cwd=cwd, stdin=stdin) if ok else box.run(*args, cwd=cwd, stdin=stdin)
+
+
+def second_host(box: Sandbox, name: str) -> Path:
+    """A copy of src at another absolute path, sharing its repository."""
+    other = box.root / name / "deep" / "src"
+    other.parent.mkdir(parents=True)
+    shutil.copytree(box.source, other, symlinks=True)
+    return other
+
+
+@pytest.fixture
+def two_hosts(sandbox: Sandbox) -> tuple[Sandbox, Path]:
+    """src stored by host ha; a copy at another path stored by hb, with d/f changed."""
+    sandbox.initialise()
+    write(sandbox.source / "d" / "f", "from ha\n", age_days=2)
+    as_host(sandbox, "ha", "store")
+    other = second_host(sandbox, "hb")
+    write(other / "d" / "f", "from hb\n", age_days=1)
+    as_host(sandbox, "hb", "store", cwd=other)
+    return sandbox, other
+
+
+def test_hosts_at_different_paths_store_one_tree(two_hosts: tuple[Sandbox, Path]) -> None:
+    box, other = two_hosts
+    rows = records(as_host(box, "ha", "list").stdout)
+    paths = {row[0] for row in rows}
+    assert "d/f" in paths and "a.txt" in paths
+    assert not any(row[0].startswith("/") or "deep" in row[0] for row in rows)
+    assert {row[1] for row in rows} == {"ha", "hb"}
+    assert records(as_host(box, "hb", "list", cwd=other).stdout) != []
+
+
+def test_list_prints_path_host_archive_mtime_size_sha_local(two_hosts: tuple[Sandbox, Path]) -> None:
+    box, _ = two_hosts
+    for row in records(as_host(box, "ha", "list").stdout):
+        assert len(row) == 7 and row[6] in ("yes", "no") and len(row[5]) == 64
+        assert row[2].split("_")[0].isdigit() and row[4].isdigit()
+
+
+def test_a_collision_restores_the_other_host_as_name_dot_host(two_hosts: tuple[Sandbox, Path]) -> None:
+    box, _ = two_hosts
+    target = box.root / "out"
+    as_host(box, "ha", "restore", "--to", str(target), "d/f")
+    assert (target / "d" / "f").read_text() == "from hb\n"
+    assert (target / "d" / "f.ha").read_text() == "from ha\n"
+
+
+def test_list_reads_back_into_restore(two_hosts: tuple[Sandbox, Path]) -> None:
+    box, _ = two_hosts
+    target = box.root / "out"
+    listing = as_host(box, "ha", "list").stdout
+    as_host(box, "ha", "restore", "--to", str(target), stdin=listing)
+    seen: set[str] = set()
+    for row in records(listing):
+        name = row[0] if row[0] not in seen else f"{row[0]}.{row[1]}"
+        seen.add(row[0])
+        assert sha(target / name) == row[5]
+
+
+def test_list_reads_back_into_release(two_hosts: tuple[Sandbox, Path]) -> None:
+    box, _ = two_hosts
+    listing = as_host(box, "ha", "list", "a.txt").stdout
+    as_host(box, "ha", "release", stdin=listing)
+    assert not (box.source / "a.txt").exists()
+    assert (box.source / "d" / "f").exists()
+
+
+def test_within_keeps_only_recent_files(sandbox: Sandbox) -> None:
+    sandbox.initialise()
+    write(sandbox.source / "old", "old\n", age_days=40)
+    write(sandbox.source / "new", "new\n", age_days=1)
+    as_host(sandbox, "ha", "store")
+    paths = {row[0] for row in records(as_host(sandbox, "ha", "list", "--within", "30d").stdout)}
+    assert "new" in paths and "old" not in paths
+
+
+def test_max_takes_the_newest_files_first(sandbox: Sandbox) -> None:
+    sandbox.initialise()
+    for age in range(1, 5):
+        write(sandbox.source / "m" / f"f{age}", "x" * 1000, age_days=age)
+    as_host(sandbox, "ha", "store")
+    paths = [row[0] for row in records(as_host(sandbox, "ha", "list", "--max", "2500", "m").stdout)]
+    assert sorted(paths) == ["m/f1", "m/f2"]
+
+
+def test_release_never_deletes_a_changed_or_unindexed_file(two_hosts: tuple[Sandbox, Path]) -> None:
+    box, _ = two_hosts
+    write(box.source / "a.txt", "changed\n")
+    write(box.source / "unindexed", "new\n")
+    result = as_host(box, "ha", "release", "a.txt", "unindexed")
+    assert (box.source / "a.txt").read_text() == "changed\n"
+    assert (box.source / "unindexed").exists()
+    assert result.stdout == ""
+
+
+def test_release_deletes_a_file_whose_content_another_host_stored(two_hosts: tuple[Sandbox, Path]) -> None:
+    box, _ = two_hosts
+    write(box.source / "d" / "f", "from hb\n")
+    as_host(box, "ha", "release", "d/f")
+    assert not (box.source / "d" / "f").exists()
+
+
+def test_release_with_nothing_selected_does_nothing(two_hosts: tuple[Sandbox, Path]) -> None:
+    box, _ = two_hosts
+    as_host(box, "ha", "list")
+    before = box.state()
+    as_host(box, "ha", "release", stdin="")
+    as_host(box, "ha", "release")
+    assert box.state() == before
+
+
+@pytest.mark.parametrize("args", [
+    ("include", "-n", "d"), ("exclude", "-n", "d"), ("store", "-n"), ("restore", "-n"),
+    ("restore", "-n", "--to", "elsewhere"), ("release", "-n", "a.txt"), ("release", "-n", "--max", "1"),
+    ("index", "-n"), ("delete", "-n", "1"), ("change-passphrase", "-n"),
+])
+def test_dry_run_writes_nothing(two_hosts: tuple[Sandbox, Path], args: tuple[str, ...]) -> None:
+    box, _ = two_hosts
+    for path in (box.source / "a.txt", box.source / "d" / "f"):
+        path.unlink()
+    as_host(box, "ha", "list")
+    before = box.state()
+    as_host(box, "ha", *args, ok=False)
+    assert box.state() == before
+
+
+def test_init_dry_run_writes_nothing(sandbox: Sandbox) -> None:
+    before = sandbox.state()
+    sandbox.run_ok("init", "-n")
+    assert sandbox.state() == before
+
+
+def test_a_rebuilt_index_equals_the_cached_one(two_hosts: tuple[Sandbox, Path]) -> None:
+    box, _ = two_hosts
+    state = Path(box.env["XDG_STATE_HOME"]) / "archivectl"
+    entries = as_host(box, "ha", "list", "entries").stdout
+
+    def cache() -> dict[str, bytes]:
+        return {str(p.relative_to(state)): p.read_bytes() for p in state.rglob("*.tsv")}
+
+    cached = cache()
+    assert cached and entries
+    as_host(box, "ha", "index")
+    assert cache() == cached
+    shutil.rmtree(next(state.glob("*.index")))
+    assert as_host(box, "ha", "list", "entries").stdout == entries
+    assert cache() == cached
+
+
+def test_include_and_exclude_edit_the_manifest_and_it_still_sources(sandbox: Sandbox) -> None:
+    sandbox.initialise()
+    write(sandbox.source / "keep" / "k", "k\n")
+    write(sandbox.source / "keep" / "tmp" / "t", "t\n")
+    as_host(sandbox, "ha", "include", "keep")
+    as_host(sandbox, "ha", "exclude", "keep/tmp")
+    script = 'source .archivectl && printf "%s\\n" "${INCLUDE[@]}" "--" "${EXCLUDE[@]}"'
+    out = subprocess.run(["bash", "-c", script], cwd=sandbox.source, capture_output=True, text=True,
+                         check=True).stdout
+    assert out == "keep\n--\nkeep/tmp\n"
+    as_host(sandbox, "ha", "store")
+    paths = {row[0] for row in records(as_host(sandbox, "ha", "list").stdout)}
+    assert paths == {"keep/k"}
+
+
+def test_filter_lines_select_this_hosts_view(two_hosts: tuple[Sandbox, Path]) -> None:
+    box, _ = two_hosts
+    with (box.source / ".archivectl").open("a") as config:
+        config.write("FILTER+=('ha path=d')\n")
+    as_host(box, "ha", "release")
+    assert not (box.source / "a.txt").exists()
+    assert (box.source / "d" / "f").exists()
+
+
+def test_the_hidden_create_does_what_store_does(sandbox: Sandbox) -> None:
+    sandbox.initialise()
+    first = as_host(sandbox, "ha", "store").stdout
+    second = as_host(sandbox, "ha", "create").stdout
+    assert int(second.split("\t")[0]) == int(first.split("\t")[0]) + 1
+    assert "create" not in sandbox.run_ok("--help").stdout.split()
+    archives = records(sandbox.run_ok("list", "archives").stdout)
+    assert len(archives) == 2
+
+
+@settings(max_examples=6)
+@given(ages=st.lists(st.integers(0, 400), min_size=1, max_size=5), cut=st.integers(1, 399),
+       changed=st.sets(st.integers(0, 4)))
+def test_list_older_reads_back_into_release(ages: list[int], cut: int, changed: set[int]) -> None:
+    with Sandbox() as box:
+        box.initialise()
+        for i, age in enumerate(ages):
+            write(box.source / "o" / f"f{i}", f"{i}\n", age_days=age + 0.5)
+        as_host(box, "ha", "store")
+        listing = as_host(box, "ha", "list", "--older", f"{cut}d", "o").stdout
+        old = {f"o/f{i}" for i, age in enumerate(ages) if age >= cut}
+        assert {row[0] for row in records(listing)} == old
+        for i in changed & set(range(len(ages))):
+            write(box.source / "o" / f"f{i}", "changed\n", age_days=ages[i] + 0.5)
+        before = box.state()
+        assert as_host(box, "ha", "release", "-n", stdin=listing).stdout == ""
+        assert box.state() == before
+        as_host(box, "ha", "release", stdin=listing)
+        for i in range(len(ages)):
+            path = f"o/f{i}"
+            gone = path in old and i not in changed
+            assert (box.source / path).exists() != gone

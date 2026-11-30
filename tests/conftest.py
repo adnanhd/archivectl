@@ -43,7 +43,7 @@ class Result:
 
 
 def refuse_inside_repository(path: Path) -> None:
-    """A sandbox below a backed-up directory would make create back that up too."""
+    """A sandbox below a backed-up directory would make store back that up too."""
     for parent in path.parents:
         for name in CONFIGS:
             if (parent / name).exists():
@@ -134,10 +134,9 @@ class Sandbox:
         self.borg("config", str(self.repository(directory)), "max_segment_size", "1048576")
 
     def populate(self) -> None:
-        """Initialise src and src/inner, and create from src/inner, which creates in src too."""
+        """Initialise src and store it."""
         self.initialise()
-        self.initialise(self.source / "inner")
-        self.run_ok("create", cwd=self.source / "inner")
+        self.run_ok("store")
 
     def config_value(self, name: str, directory: Path | None = None) -> str:
         """NAME as the configuration of DIRECTORY (src) sets it, read the way the tool reads it."""
