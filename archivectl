@@ -1,8 +1,10 @@
 #!/bin/bash
 #
-# archivectl - encrypted, compressed Borg archives of a directory tree
+# archivectl - one Borg repository as one logical archive shared by
+# several hosts, each keeping a filtered view of it here
 #
-# Commands: init, create, status, list, delete, restore, diff, check
+# Commands: init, include, exclude, store, list, restore, release, index,
+# status, delete, check, export-key, change-passphrase
 # Run 'archivectl --help' for more information.
 #
 
@@ -25,14 +27,20 @@ INSTALLED_MODULE_DIR=""
 if [ -n "$INSTALLED_MODULE_DIR" ]; then
     MODULE_DIR="$INSTALLED_MODULE_DIR"
     LIB_DIR="$MODULE_DIR"
+    OWN_LIB_DIR="$MODULE_DIR"
 elif [ -d "$SCRIPT_DIR/libexec/$PROG" ]; then
     MODULE_DIR="$SCRIPT_DIR/libexec/$PROG"
     LIB_DIR="$SCRIPT_DIR/lib"
+    OWN_LIB_DIR="$SCRIPT_DIR/libexec"
 else
     MODULE_DIR="$(dirname "$SCRIPT_DIR")/lib/$PROG"
     LIB_DIR="$MODULE_DIR"
+    OWN_LIB_DIR="$MODULE_DIR"
 fi
 source "$LIB_DIR/common.sh"
+source "$OWN_LIB_DIR/logical.sh"
+# the manifest lines of .archivectl, empty unless it sets them
+INCLUDE=() EXCLUDE=() FILTER=()
 
 BORG_BACKUP_ROOT="${BORG_BACKUP_ROOT:-$(default_root borg "$HOME/.borg_backups")}"
 # the passphrase this run read, for its borg calls only
@@ -44,25 +52,25 @@ usage: archivectl [-C <dir>] <command> [<options>]
 
   init [-n] [--repo <url>] [<path>]
                                 make a directory a backup source
-  create [-n] [-m <text>]       archive the source into a new archive
+  include [-n] <path>...        add paths that store archives
+  exclude [-n] <path>...        add paths that store leaves out
+  store [-n] [--stats]          store the included files as an archive
+  list [archives | entries] [<filter>...]
+                                print each file of the logical archive
+  restore [-n] [--to <dir>] [<filter>...] [<path>...]
+                                extract the newest version of files
+  release [-n] [<filter>...] [<path>...]
+                                delete local files the archive holds
+  index [-n]                    build the index again from the repository
   status                        print the source and its repository
-  list [--human-readable] [--older N] [--newer N] [--first N] [--last N]
-                                print each archive: number, date, size
   delete [-n] [<id>...]         delete the archives named or piped in
-  restore [-n] [--to <dir>] ... <id> [<path>...]
-                                extract an archive, or paths in it
-  diff [--scratch <dir>] <id> [<id2>]
-                                print the paths that differ
   check                         check the repository with borg check
   export-key [--paper]          print the key of the repository
   change-passphrase [-n]        give the repository a new passphrase
 
+  <filter>: --host <h>, --within <days>d, --older <days>d, --max <size>
   -C <dir> run in <dir>; -n report only, write nothing; -h print this help
-
-  archivectl init && archivectl create
-  archivectl list --older 30 | archivectl delete -n
-
-archivectl <command> --help and man archivectl for the details.
+  archivectl list --within 30d | archivectl restore -n
 EOF
     exit "${1:-0}"
 }
@@ -297,7 +305,10 @@ COMMAND="$1"
 shift
 case "$COMMAND" in
     init|initialise) source "$MODULE_DIR/init.sh" ;;
-    create|status|list|delete|restore|diff|check|export-key|change-passphrase) source "$MODULE_DIR/$COMMAND.sh" ;;
+    include|exclude|store|list|restore|release|index|status|delete|check|export-key|change-passphrase)
+        source "$MODULE_DIR/$COMMAND.sh" ;;
+    # schlenk runs archivectl create; hidden until it runs store
+    create) source "$MODULE_DIR/store.sh" ;;
     *) die "unknown command '$COMMAND'; see $PROG --help" $EXIT_INVALID_ARGS ;;
 esac
 run "$@"

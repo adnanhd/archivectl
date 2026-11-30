@@ -14,7 +14,7 @@ install: $(PROG)
 	sed 's|^INSTALLED_MODULE_DIR=.*|INSTALLED_MODULE_DIR="$(LIBDIR)"|' $(PROG) >$(DESTDIR)$(BINDIR)/.$(PROG).new
 	chmod 755 $(DESTDIR)$(BINDIR)/.$(PROG).new
 	mv -f $(DESTDIR)$(BINDIR)/.$(PROG).new $(DESTDIR)$(BINDIR)/$(PROG)
-	install -m644 lib/common.sh libexec/$(PROG)/*.sh $(DESTDIR)$(LIBDIR)
+	install -m644 lib/common.sh libexec/logical.sh libexec/$(PROG)/*.sh $(DESTDIR)$(LIBDIR)
 	install -Dm644 completions/bash/$(PROG).bash $(DESTDIR)$(BASH_COMPLETIONS_DIR)/$(PROG)
 	install -Dm644 completions/fish/$(PROG).fish $(DESTDIR)$(FISH_COMPLETIONS_DIR)/$(PROG).fish
 	install -Dm644 completions/zsh/_$(PROG) $(DESTDIR)$(ZSH_COMPLETIONS_DIR)/_$(PROG)

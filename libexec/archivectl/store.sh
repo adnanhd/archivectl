@@ -1,101 +1,66 @@
-# archivectl create: archive the source into a new archive
+# archivectl store: store the files the manifest includes as a new archive
 
 show_help() {
     cat <<'HELP'
 Usage:
-  archivectl create [-n] [-m <text>] [--stats]
+  archivectl store [-n] [--stats]
 
-Archive the source into a new archive and print its record. A source
-in a parent directory that does not leave it out is then archived too.
+Store the files of the source the manifest includes, less those it
+excludes, as a new archive of this host, and print its record. borg runs
+in the source, so every host stores the same relative paths.
 
 Options:
-  -n, --dry-run         List on standard error what would be archived.
-  -m, --message <text>  Keep <text> with the archive as its comment.
-  --stats               Also print the statistics borg gives.
+  -n, --dry-run  List on standard error what would be stored.
+  --stats        Also print the statistics borg gives.
 HELP
     exit 0
 }
 
 run() {
-    local status=0 parent=0 STATS=false
-    local -a args=("$@")
+    local status=0 STATS=false
     DRY_RUN=false
-    COMMENT=()
     while [ $# -gt 0 ]; do
         case "$1" in
             -n|--dry-run) DRY_RUN=true ;;
-            -m|--message)
-                [ $# -gt 1 ] || die "$1 needs a text." $EXIT_INVALID_ARGS
-                COMMENT=(--comment "$2")
-                shift
-                ;;
             --stats) STATS=true ;;
             -h|--help) show_help ;;
-            *) die "create: unknown argument '$1'" $EXIT_INVALID_ARGS ;;
+            *) die "store: unknown argument '$1'" $EXIT_INVALID_ARGS ;;
         esac
         shift
     done
-    set -- "${args[@]}"
     enter_repository SOURCE_DIR BORG_REPO
+    this_host
     build_exclude_params borg
+    manifest_params
     # borg runs in SOURCE_DIR, entered here, so that a failure to enter it
     # is not taken for one of borg's
     if [ ! -d "$SOURCE_DIR" ] || [ ! -r "$SOURCE_DIR" ] || ! cd -- "$SOURCE_DIR" 2>/dev/null; then
         [ "$DRY_RUN" = true ] || open_log
         say "$REPO_ROOT has no directory $SOURCE_DIR it can read, so no archive is made"
-        status=1
+        return 1
     elif [ "$DRY_RUN" = true ]; then
         next_number
-        say "would create archive $NUMBER of $REPO_ROOT"
-        borg create --dry-run --list "${EXCLUDE_PARAMS[@]}" "$BORG_REPO::$NUMBER" . >&2 || status=$?
+        say "would store archive $NUMBER of $REPO_ROOT for $HOST"
+        borg create --dry-run --list "${EXCLUDE_PARAMS[@]}" "$BORG_REPO::$NUMBER" "${INCLUDE_PATHS[@]}" >&2 || status=$?
         ! is_warning "$status" || status=0
         cd -- "$REPO_ROOT"
     else
         archive_source
     fi
-    if ! left_out_by_parent; then
-        create_in_parent "$@" || parent=$?
-    fi
-    [ "$status" -eq 0 ] || return "$status"
-    return "$parent"
+    return "$status"
 }
 
-# left_out_by_parent: whether the ignore file of the nearest backup source
-# in a parent directory leaves this source out, so that an archive made
-# there would not hold it
-left_out_by_parent() {
-    local parent source
-    [ "$REPO_ROOT" != / ] || return 1
-    parent=$(find_repo_root "$(dirname "$REPO_ROOT")" "$CONFIG") || return 1
-    source=$(cd -- "$REPO_ROOT" && realpath -m -- "$SOURCE_DIR") || return 1
-    ( excluded_by "$parent" "$source" ) 2>/dev/null || return 1
-    say "$parent leaves $REPO_ROOT out, so no archive is made there"
-}
-
-# excluded_by PARENT SOURCE: whether the exclusions of the backup source in
-# PARENT leave out SOURCE or a directory above it. borg walks from PARENT's
-# source down to SOURCE alone, a dry run that opens no repository; run in a
-# subshell, as it reads PARENT's configuration.
-excluded_by() {
-    local path listing walked="" pattern="" closing="" name
-    local -a names escaped checks=()
-    REPO_ROOT="$1"
-    cd -- "$REPO_ROOT" && source "./$CONFIG" && cd -- "$SOURCE_DIR" || return 1
-    path=$(realpath -m --relative-to=. -- "$2") || return 1
-    case "$path" in .|..|../*) return 1 ;; esac
-    build_exclude_params borg
-    IFS=/ read -ra names <<<"$path"
-    IFS=/ read -ra escaped <<<"$(sed 's/[][\.^$*+?{}|()]/\\&/g' <<<"$path")"
-    for name in "${names[@]}"; do
-        walked="${walked:+$walked/}$name"
-        checks+=(-e "x $walked")
+# manifest_params: INCLUDE_PATHS, the INCLUDE paths of the manifest, or .
+# for none, and EXCLUDE_PARAMS also leaving out its EXCLUDE paths and the
+# configuration and ignore files
+manifest_params() {
+    local path
+    INCLUDE_PATHS=("${INCLUDE[@]}")
+    [ ${#INCLUDE_PATHS[@]} -gt 0 ] || INCLUDE_PATHS=(.)
+    for path in "${EXCLUDE[@]}"; do
+        EXCLUDE_PARAMS+=(--exclude "pp:$path")
     done
-    for name in "${escaped[@]}"; do
-        if [ -z "$pattern" ]; then pattern="$name"; else pattern+="(/$name"; closing+=")?"; fi
-    done
-    listing=$(borg create --dry-run --list "${EXCLUDE_PARAMS[@]}" --exclude "re:^(?!$pattern$closing\$)" \
-        "$BORG_REPO::$PROG" -- "${names[0]}" 2>&1) || true
-    grep -Fxq "${checks[@]}" <<<"$listing"
+    EXCLUDE_PARAMS+=(--exclude 're:(^|/)\.archivectl(ignore)?$')
 }
 
 # is_warning STATUS: whether STATUS is one of borg's warnings, 1 or 100 to 127
@@ -121,7 +86,7 @@ archive_source() {
     # and the reader shows them as text, the statistics only with --stats;
     # drop_archive reads the fingerprint in them
     if BORG_EXIT_CODES=modern borg create --log-json --stats --list --filter=CE --compression lz4 \
-            "${COMMENT[@]}" "${EXCLUDE_PARAMS[@]}" "$BORG_REPO::$name" . 2>&1 |
+            --comment "host=$HOST" "${EXCLUDE_PARAMS[@]}" "$BORG_REPO::$name" "${INCLUDE_PATHS[@]}" 2>&1 |
         tee "$BORG_OUTPUT" | STATS="$STATS" LC_ALL=C awk "$AWK_JSON$AWK_BORG_LOG" >&2; then
         status=0
     else
@@ -133,7 +98,7 @@ archive_source() {
         status=0
     fi
     if [ "$status" -eq 0 ]; then
-        say "created archive $NUMBER of $REPO_ROOT"
+        say "stored archive $NUMBER of $REPO_ROOT for $HOST"
         archive_entries | NAME="$name" awk -F '\t' '$3 == ENVIRON["NAME"]' | with_sizes
     else
         say "archive $NUMBER of $REPO_ROOT failed (borg status $status)"
