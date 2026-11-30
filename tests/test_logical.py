@@ -240,3 +240,12 @@ def test_list_older_reads_back_into_release(ages: list[int], cut: int, changed: 
             path = f"o/f{i}"
             gone = path in old and i not in changed
             assert (box.source / path).exists() != gone
+
+
+def test_prune_dry_run_keeps_every_archive(sandbox: Sandbox) -> None:
+    sandbox.initialise()
+    as_host(sandbox, "ha", "store")
+    before = as_host(sandbox, "ha", "list", "archives").stdout
+    result = as_host(sandbox, "ha", "prune", "-n", "--keep-within", "1d")
+    assert "keep-within 1d" in result.stderr
+    assert as_host(sandbox, "ha", "list", "archives").stdout == before

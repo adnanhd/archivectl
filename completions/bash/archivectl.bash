@@ -9,7 +9,7 @@ _archivectl() {
         [[ ${COMP_WORDS[i]} != -* ]] && { cmd=${COMP_WORDS[i]}; break; }
     done
     if [[ -z $cmd ]]; then
-        COMPREPLY=($(compgen -W "init include exclude store list restore release index status delete check export-key change-passphrase initialise -C -h --help" -- "$cur"))
+        COMPREPLY=($(compgen -W "init include exclude store list restore release index status delete prune check export-key change-passphrase initialise -C -h --help" -- "$cur"))
         return
     fi
     case $cmd in
@@ -23,6 +23,7 @@ _archivectl() {
         index) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help" -- "$cur")) ;;
         status) COMPREPLY=($(compgen -W "-h --help -C -h --help" -- "$cur")) ;;
         delete) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help" -- "$cur")) ;;
+        prune) COMPREPLY=($(compgen -W "-n --dry-run --keep-within -h --help -C -h --help" -- "$cur")) ;;
         check) COMPREPLY=($(compgen -W "-h --help -C -h --help" -- "$cur")) ;;
         export-key) COMPREPLY=($(compgen -W "--paper -h --help -C -h --help" -- "$cur")) ;;
         change-passphrase) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help" -- "$cur")) ;;
