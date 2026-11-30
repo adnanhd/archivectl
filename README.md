@@ -61,7 +61,7 @@ BORG_RSH='ssh -i ~/.ssh/borgbase_ed25519' archivectl init --repo ssh://xxxx@xxxx
 
 ## On this machine
 
-The checkout is `~/src/personal/dedupctl`, installed with `make install` into `~/.local`. No systemd unit or timer runs it. `/data`, `~/.claude`, `~/Documents`, `~/.local/share/.tokens`, `~/org`, `~/.password-store`, `~/src` and `~/Zotero` are sources, each with its repository on cengaver at `ssh://cengaver-borg/mnt/data/adnan/backup/borg/<name>` (`cengaver-borg` is a host in `~/.ssh/config`).
+The checkout is `~/src/misc/backup/dedupctl`, installed with `make install` into `~/.local`. No systemd unit or timer runs it. `/data`, `~/.claude`, `~/Documents`, `~/.local/share/.tokens`, `~/org`, `~/.password-store`, `~/src` and `~/Zotero` are sources, each with its repository on cengaver at `ssh://cengaver-borg/mnt/data/adnan/backup/borg/<name>` (`cengaver-borg` is a host in `~/.ssh/config`).
 
 ## License
 
