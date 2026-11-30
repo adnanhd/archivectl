@@ -1,14 +1,25 @@
-# archivectl list: one record per archive, oldest first
+# archivectl list: one record per file of the logical archive, or per archive
 
 show_help() {
     cat <<'HELP'
 Usage:
-  archivectl list [--human-readable] [--older N] [--newer N] [--first N] [--last N]
+  archivectl list [--host <h>] [--within <days>d] [--older <days>d] [--max <size>] [<path>...]
+  archivectl list archives [--human-readable] [--older N] [--newer N] [--first N] [--last N]
+  archivectl list entries
 
-One record per archive, oldest first: number, date, size, files, the size
-deleting it frees, and its comment. Age options select, then --first, --last.
+One record per file of the logical archive, the newest each host stored:
+path, host, archive, mtime, size, sha256, and yes when the file here has
+that content, else no. Content one host has twice is shown once. With no
+filter, the FILTER lines of this host select, or else every file.
+archives prints one record per archive, oldest first: number, date,
+size, files, the size deleting it frees, and its comment. entries
+prints the index: path, archive, host, mtime, size, sha256.
 
 Options:
+  --host <h>        Only the files host <h> stored.
+  --within <days>d  Only the files changed in the last <days> days.
+  --older <days>d   Only the files unchanged in the last <days> days.
+  --max <size>      Only the newest files, by mtime, up to <size>, as 1G.
   --human-readable  Sizes in K, M, G, T instead of bytes.
   --older N  Only the archives older than N days.
   --newer N  Only the archives newer than N days.
@@ -19,7 +30,41 @@ HELP
 }
 
 run() {
-    parse_select_options "$@"
-    enter_repository BORG_REPO
-    archive_entries | select_records | HUMAN="$HUMAN" with_sizes
+    local cwd
+    cwd=$(pwd)
+    case "${1:-}" in
+        archives)
+            shift
+            parse_select_options "$@"
+            enter_repository BORG_REPO
+            archive_entries | select_records | HUMAN="$HUMAN" with_sizes
+            return
+            ;;
+        entries)
+            shift
+            reject_options "list entries" "$@"
+            enter_repository BORG_REPO
+            index_entries
+            return
+            ;;
+    esac
+    PROGRESS=list
+    parse_filter_options "$@"
+    enter_repository SOURCE_DIR BORG_REPO
+    this_host
+    PATHS=""
+    [ ${#FILTER_ARGS[@]} -eq 0 ] || PATHS=$(source_paths "$cwd" "${FILTER_ARGS[@]}")
+    given_clause
+    index_entries | view | select_rows "${CLAUSES[@]}" | with_local
+}
+
+# with_local: each view row read on stdin with yes or no after it, yes
+# when the file here has the row's content
+with_local() {
+    local path host archive mtime size sha last="" here=""
+    while IFS=$'\t' read -r path host archive mtime size sha; do
+        [ "$path" = "$last" ] || { here=$(local_sha256 "$path"); last="$path"; }
+        printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$path" "$host" "$archive" "$mtime" "$size" "$sha" \
+            "$([ "$here" = "$sha" ] && echo yes || echo no)"
+    done
 }
