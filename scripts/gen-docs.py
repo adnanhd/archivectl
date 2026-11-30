@@ -16,7 +16,7 @@ For each PROG it reads, and only reads:
                            section), its option case arms, and whether it
                            only sources another module (an alias)
     libexec/PROG/help.sh   the overview, when there is one
-    lib/*.sh               the option case arms of a function a module
+    lib/*.sh, libexec/*.sh the option case arms of a function a module
                            calls with "$@"
 
 and writes man/PROG.1 from the hand-written man/PROG.1.in, whose comment
@@ -310,7 +310,7 @@ class Tool:
         self.main = (ROOT / prog).read_text(encoding="utf-8")
         self.libexec = ROOT / "libexec" / prog
         self.lib: dict[str, str] = {}
-        for f in sorted((ROOT / "lib").glob("*.sh")) if (ROOT / "lib").is_dir() else []:
+        for f in sorted([*(ROOT / "lib").glob("*.sh"), *(ROOT / "libexec").glob("*.sh")]):
             self.lib.update(functions(f.read_text(encoding="utf-8")))
         self.global_opts = merge(arms(self.main))
         self.overview = self._overview()

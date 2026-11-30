@@ -2,42 +2,75 @@
 .\" from the dispatcher, libexec/archivectl/*.sh and lib/*.sh, reading them only.
 .TH ARCHIVECTL 1 2026-11-15 "archivectl" "User Commands"
 .SH NAME
-archivectl \- numbered, encrypted Borg archives of a directory, here or on another host
+archivectl \- one Borg repository as one logical archive shared by several hosts
 .SH SYNOPSIS
 .\" @generated synopsis
 .SH DESCRIPTION
 .B archivectl
-keeps numbered, encrypted, deduplicated archives of a directory in a
-Borg repository, on this host or on another one.
+keeps one encrypted Borg repository as one logical archive that several
+hosts store into, each keeping only a filtered view of it on its disk.
 .B init
-makes the directory a backup source and keeps the repository's
-passphrase in
-.BR pass (1);
-.B create
-archives it;
-.BR list ,
-.B diff
+makes a directory a source;
+.B include
 and
+.B exclude
+edit the paths of its manifest,
+.IR .archivectl ;
+.B store
+archives what the manifest includes, from inside the source, so that
+every host stores the same relative paths whatever its home directory,
+and records the host in the archive's comment
+.BR host=<host> .
+.PP
+The index holds every regular file of every archive: path, archive,
+host, mtime, size and SHA-256, from
+.BR "borg list \-\-json\-lines" .
+It is cached under
+.I $XDG_STATE_HOME
+and built again from the repository whenever an archive is missing from
+it, or by
+.BR index .
+The logical archive is the newest entry of each path for each host.
+.B list
+prints it,
 .B restore
-show what the archives hold and bring it back; and
-.B delete
-removes the archives you name.
-An archive's id is its number, never given twice.
-Records go to standard output, one per line, tab-separated; messages to
-standard error.
+extracts from it, and
+.B release
+deletes the local files it holds, each only when its SHA-256 equals an
+entry of the index.
+A path two hosts stored with different content is restored twice, the
+newest at its name and the other at
+.IR <name>.<host> .
+A filter is
+.BR \-\-host ,
+.BR \-\-within " <days>d"
+(changed in the last days),
+.BR \-\-older " <days>d"
+(unchanged in the last days) and
+.BR \-\-max " <size>"
+(the newest files, by mtime, up to the size), and paths; with none, the
+.B FILTER
+lines of this host in the manifest select.
+.PP
+Records go to standard output, one per line, tab-separated, the id
+first; messages to standard error.
 Every command that writes takes
 .B \-n
 to only report what it would do.
-Run it in the backed-up directory or below it, or name that with
+Run it in the source or below it, or name that with
 .BR \-C .
+A file released here stays in the logical archive only while an archive
+holding it is kept: deleting archives can drop it.
 .SH EXAMPLES
 .EX
-archivectl init && archivectl create
-archivectl diff 4
-archivectl restore \-\-to /tmp/old 4 notes.txt
-archivectl list \-\-older 30 | archivectl delete \-n
-archivectl delete 2 3
-archivectl init \-\-repo ssh://backup\-host/srv/borg/home__adhd__test
+archivectl init \-\-repo ssh://backup\-host/srv/borg/papers
+archivectl include notes papers && archivectl exclude papers/tmp
+archivectl store
+archivectl list \-\-within 30d | archivectl restore \-n
+archivectl restore \-\-host laptop \-\-max 1G
+archivectl release \-n
+archivectl list \-\-older 180d | archivectl release \-n
+archivectl list archives \-\-older 90 | archivectl delete \-n
 .EE
 .SH COMMANDS
 .\" @generated commands
@@ -65,7 +98,7 @@ lacks a variable the command needs.
 .PP
 Any other status is borg's.
 In
-.BR create ,
+.BR store ,
 borg's warnings, 1 and 100 to 127, keep the archive without the files
 borg could not read, which it names, and the status is 0.
 .SH ENVIRONMENT
@@ -93,8 +126,12 @@ keeps it in
 .IR .archivectl .
 .TP
 .B XDG_STATE_HOME
-Where logs and archive numbers go; default
+Where logs, archive numbers and the index go; default
 .IR ~/.local/state .
+.TP
+.B ARCHIVECTL_HOST
+The name this host stores under and filters by; default the short host
+name.
 .SH FILES
 .TP
 .I .archivectl
@@ -103,7 +140,8 @@ The configuration of a backup source, in its directory; see
 .TP
 .I $BORG_BACKUP_ROOT/<name>/
 The repository of a source, its archives named
-.IR <N>_<YYYY\-MM\-DD_HHMMSS> .
+.IR <N>_<YYYY\-MM\-DD_HHMMSS> ,
+the host in the comment.
 .I <name>
 is the source's path with its leading
 .B /
@@ -118,6 +156,9 @@ is kept in
 .I $XDG_STATE_HOME/archivectl/<repo>.sequence
 What every writing command did, readable by you only, and the last
 number in the repository, <repo> written as <name> is.
+.TP
+.I $XDG_STATE_HOME/archivectl/<repo>.index/<archive>.tsv
+The index entries of an archive; removing them is always safe.
 .TP
 .I $PASSWORD_STORE_DIR/archivectl/<name>.gpg
 The passphrase of a repository, as

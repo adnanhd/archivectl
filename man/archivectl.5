@@ -50,13 +50,13 @@ writes the one set in its environment for a repository on another host.
 .TP
 .B SOURCE_DIR
 What
-.B create
+.B store
 archives,
-.B diff
-compares and
 .B restore
-extracts into, relative to the directory of the file.
-Required by those three;
+extracts into and
+.B release
+deletes from, relative to the directory of the file.
+Required by those;
 .B init
 sets it to
 .BR ./ .
@@ -70,15 +70,47 @@ writes every value quoted for the shell
 so that a
 .BR $ ,
 a backquote or a space in a path stays part of it.
+.SH MANIFEST
+Three arrays of the file make the manifest.
+.TP
+.B INCLUDE
+The paths, relative to the source,
+.B store
+archives, one line
+.B INCLUDE+=(<path>)
+each, as
+.B archivectl include
+writes it; with none, the whole source.
+.TP
+.B EXCLUDE
+The paths
+.B store
+leaves out,
+.B EXCLUDE+=(<path>)
+each, as
+.B archivectl exclude
+writes it.
+.TP
+.B FILTER
+The view each host keeps, one line
+.B FILTER+=('<host> path=<path> within=<days>d max=<size>')
+per rule, every part after the host optional and
+.B path=
+given any number of times.
+A file is in a host's view when one of its rules selects it;
+.BR list " and " restore
+select by them when given no filter, and
+.B release
+deletes what they leave out.
+.PP
+The lines are plain bash, so that the file stays one any shell can source.
 .SH IGNORE FILE
 .I .archivectlignore
 beside
 .I .archivectl
 lists what
-.B create
-leaves out and
-.B diff
-does not compare, one pattern a line, read as
+.B store
+leaves out, one pattern a line, read as
 .BR gitignore (5)
 reads it: a blank line or one starting with
 .B #
@@ -97,18 +129,19 @@ Without the file the patterns are
 .B tmp
 and
 .BR __pycache__ .
-A source in a directory the file leaves out, or below one, is not
-archived again here when
-.B create
-runs in it.
-.B restore
-leaves both files as they are.
+.BR store " and " restore
+leave both files out.
 .SH EXAMPLES
 .EX
 # Backup repository configuration for /home/user/papers
 SOURCE_DIR=./
 BORG_REPO=/data/backup/borg/home__user__papers
 BORG_PASSCOMMAND=pass\e show\e \e'archivectl/home__user__papers\e'
+INCLUDE+=(notes)
+INCLUDE+=(papers)
+EXCLUDE+=(papers/tmp)
+FILTER+=('laptop path=papers within=30d max=1G')
+FILTER+=('desktop')
 .EE
 .PP
 .EX

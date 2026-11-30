@@ -6,7 +6,7 @@ Usage:
   archivectl delete [-n] [<id>...]
 
 Delete the archives given by number or name, or else those whose ids
-begin the lines on standard input, as list prints them. Ids and piped
+begin the lines on standard input, as list archives prints them. Ids and piped
 input together are refused. borg compact frees the space.
 
 Options:
