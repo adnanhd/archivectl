@@ -4,7 +4,7 @@ show_help() {
     cat <<'HELP'
 Usage:
   archivectl list [--host <h>] [--within <days>d] [--older <days>d] [--max <size>] [<path>...]
-  archivectl list archives [--human-readable] [--older N] [--newer N] [--first N] [--last N]
+  archivectl list archives [--human-readable] [--older N] [--newer N] [--first N] [--last N] [--except-last N]
   archivectl list entries
   archivectl list config
 
@@ -29,6 +29,7 @@ Options:
   --newer N  Only the archives newer than N days.
   --first N  Then only the oldest N.
   --last N   Then only the newest N.
+  --except-last N  Then all but the newest N.
 HELP
     exit 0
 }
