@@ -6,6 +6,7 @@ Usage:
   archivectl list [--host <h>] [--within <days>d] [--older <days>d] [--max <size>] [<path>...]
   archivectl list archives [--human-readable] [--older N] [--newer N] [--first N] [--last N]
   archivectl list entries
+  archivectl list config
 
 One record per file of the logical archive, the newest each host stored:
 path, host, archive, mtime, size, sha256, and yes when the file here has
@@ -13,7 +14,10 @@ that content, else no. Content one host has twice is shown once. With no
 filter, the FILTER lines of this host select, or else every file.
 archives prints one record per archive, oldest first: number, date,
 size, files, the size deleting it frees, and its comment. entries
-prints the index: path, archive, host, mtime, size, sha256.
+prints the index: path, archive, host, mtime, size, sha256. config
+prints one record per directory archivectl keeps: config, data (the
+default backup root) and state (logs, archive numbers, the index), its
+path, and env, xdg or default for where the path came from.
 
 Options:
   --host <h>        Only the files host <h> stored.
@@ -45,6 +49,14 @@ run() {
             reject_options "list entries" "$@"
             enter_repository BORG_REPO
             index_entries
+            return
+            ;;
+        config)
+            shift
+            reject_options "list config" "$@"
+            tool_dir config record
+            tool_dir data record
+            tool_dir state record
             return
             ;;
     esac

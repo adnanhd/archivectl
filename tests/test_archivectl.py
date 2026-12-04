@@ -579,15 +579,57 @@ def storage_name(function: str, path: Path) -> str:
 def test_repositories_are_named_after_the_path(sandbox: Sandbox) -> None:
     sandbox.initialise()
     assert sandbox.repository() == sandbox.backups / storage_name("safe_name", sandbox.source)
-    assert storage_name("safe_name", Path("/home/adhd/test")) == "home__adhd__test"
+    assert storage_name("safe_name", Path("/srv/data/test")) == "srv__data__test"
 
 
-def test_storage_goes_under_data_backup_when_data_is_mounted(sandbox: Sandbox) -> None:
+def test_storage_goes_under_the_configured_root_else_the_data_directory(sandbox: Sandbox) -> None:
     del sandbox.env["BORG_BACKUP_ROOT"]
-    mounted = subprocess.run(["mountpoint", "-q", "/data"], check=False).returncode == 0
-    root = "/data/backup/borg" if mounted else str(sandbox.home / ".borg_backups")
-    result = sandbox.run_ok("init", "-n")
-    assert f"initialise the Borg repository {root}/{storage_name('safe_name', sandbox.source)}" in result.stderr
+    name = storage_name("safe_name", sandbox.source)
+    says = "initialise the Borg repository {}/" + name
+    assert says.format(sandbox.home / ".local/share/archivectl") in sandbox.run_ok("init", "-n").stderr
+    config = sandbox.home / ".config/archivectl/config"
+    config.parent.mkdir(parents=True)
+    config.write_text(f"BORG_BACKUP_ROOT={shlex.quote(str(sandbox.backups))}\n")
+    assert says.format(sandbox.backups) in sandbox.run_ok("init", "-n").stderr
+    sandbox.env["BORG_BACKUP_ROOT"] = str(sandbox.root / "env")
+    assert says.format(sandbox.root / "env") in sandbox.run_ok("init", "-n").stderr
+
+
+KINDS = ("config", "data", "state")
+
+
+def test_list_config_prints_each_directory_and_its_source(sandbox: Sandbox) -> None:
+    listed = sandbox.run_ok("list", "config", cwd=sandbox.root)
+    assert listed.stdout == "".join(f"{kind}\t{sandbox.env[f'XDG_{kind.upper()}_HOME']}/archivectl\txdg\n"
+                                    for kind in KINDS)
+    for kind in KINDS:
+        del sandbox.env[f"XDG_{kind.upper()}_HOME"]
+    sandbox.env["ARCHIVECTL_DATA_DIR"] = str(sandbox.root / "d")
+    assert sandbox.run_ok("list", "config").stdout == (
+        f"config\t{sandbox.home}/.config/archivectl\tdefault\n"
+        f"data\t{sandbox.root}/d\tenv\n"
+        f"state\t{sandbox.home}/.local/state/archivectl\tdefault\n")
+
+
+@pytest.mark.xfail(strict=True, reason="sequence_file in archivectl and index_dir in libexec/logical.sh read "
+                   "XDG_STATE_HOME instead of tool_dir state")
+def test_a_full_run_creates_nothing_under_home(sandbox: Sandbox) -> None:
+    for name in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "BORG_BACKUP_ROOT"):
+        del sandbox.env[name]
+    dirs = {kind: sandbox.root / "dirs" / kind for kind in ("cache", *KINDS)}
+    sandbox.env.update({f"ARCHIVECTL_{kind.upper()}_DIR": str(path) for kind, path in dirs.items()})
+    sandbox.initialise()
+    first = record_names(sandbox.run_ok("store").stdout)[0]
+    (sandbox.source / "a.txt").write_text("changed\n")
+    sandbox.run_ok("store")
+    for args in (["list"], ["list", "archives"], ["list", "entries"], ["status"], ["index"], ["check"],
+                 ["restore", "--to", str(sandbox.root / "out")], ["export-key"]):
+        sandbox.run_ok(*args)
+    sandbox.run_ok("delete", first)
+    assert sandbox.run_ok("list", "config").stdout == "".join(f"{kind}\t{dirs[kind]}\tenv\n" for kind in KINDS)
+    assert sandbox.repository().parent == dirs["data"]
+    assert list(dirs["state"].glob("*.log"))
+    assert list(sandbox.home.iterdir()) == []
 
 
 def test_the_manual_pages_fit_250_lines_at_80_columns() -> None:
