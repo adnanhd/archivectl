@@ -95,6 +95,12 @@ archives, one line
 each, as
 .B archivectl include
 writes it; with none, the whole source.
+A path outside the source is written absolute and archived beside the
+source, by its absolute path less the leading
+.BR / ,
+whole but for the
+.B EXCLUDE
+paths: the ignore file is the source's.
 .TP
 .B EXCLUDE
 The paths
@@ -103,7 +109,7 @@ leaves out,
 .B EXCLUDE+=(<path>)
 each, as
 .B archivectl exclude
-writes it.
+writes it; one outside the source is written absolute.
 .TP
 .B FILTER
 The view each host keeps, one line

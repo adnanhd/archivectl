@@ -174,7 +174,8 @@ def test_release_with_nothing_selected_does_nothing(two_hosts: tuple[Sandbox, Pa
 
 
 @pytest.mark.parametrize("args", [
-    ("include", "-n", "d"), ("exclude", "-n", "d"), ("store", "-n"), ("restore", "-n"),
+    ("include", "-n", "d"), ("include", "-n", "../outside"), ("exclude", "-n", "d"), ("store", "-n"),
+    ("restore", "-n"),
     ("restore", "-n", "--to", "elsewhere"), ("release", "-n", "a.txt"), ("release", "-n", "--max", "1"),
     ("index", "-n"), ("delete", "-n", "1"), ("change-passphrase", "-n"),
 ])
@@ -224,6 +225,26 @@ def test_include_and_exclude_edit_the_manifest_and_it_still_sources(sandbox: San
     as_host(sandbox, "ha", "store")
     paths = {row[0] for row in records(as_host(sandbox, "ha", "list").stdout)}
     assert paths == {"keep/k"}
+
+
+def test_a_path_included_from_outside_is_stored_beside_the_source(sandbox: Sandbox) -> None:
+    sandbox.initialise()
+    outside = (sandbox.root / "outside").resolve()
+    write(outside / "cipher", "c\n")
+    write(outside / "skip" / "s", "s\n")
+    as_host(sandbox, "ha", "include", "../outside")
+    as_host(sandbox, "ha", "exclude", str(outside / "skip"))
+    script = 'source .archivectl && printf "%s\\n" "${INCLUDE[@]}" "--" "${EXCLUDE[@]}"'
+    out = subprocess.run(["bash", "-c", script], cwd=sandbox.source, capture_output=True, text=True,
+                         check=True).stdout
+    assert out == f"{outside}\n--\n{outside / 'skip'}\n"
+    assert "outside/cipher" in as_host(sandbox, "ha", "store", "-n").stderr
+    assert sandbox.run_ok("list", "archives").stdout == ""
+    as_host(sandbox, "ha", "store")
+    stored = str(outside).lstrip("/")
+    paths = {row[0] for row in records(as_host(sandbox, "ha", "list").stdout)}
+    assert {f"{stored}/cipher", "a.txt", "inner/b.txt"} <= paths
+    assert not any(path.startswith(f"{stored}/skip") for path in paths)
 
 
 def test_filter_lines_select_this_hosts_view(two_hosts: tuple[Sandbox, Path]) -> None:

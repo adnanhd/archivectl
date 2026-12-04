@@ -6,7 +6,8 @@ Usage:
   archivectl exclude [-n] <path>...
 
 Add each <path> to the EXCLUDE lines of the manifest, .archivectl, and drop
-it from its INCLUDE lines. No file is read or written but the manifest.
+it from its INCLUDE lines. Only the manifest is read or written. A path
+outside the source is written absolute.
 
 Options:
   -n, --dry-run  Report what would be written and write nothing.

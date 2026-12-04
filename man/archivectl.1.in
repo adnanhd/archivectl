@@ -20,15 +20,16 @@ edit the paths of its manifest,
 archives what the manifest includes, from inside the source, so that
 every host stores the same relative paths whatever its home directory,
 and records the host in the archive's comment
-.BR host=<host> .
+.BR host=<host> ;
+a path included from outside the source is stored by its absolute path.
 .PP
 The index holds every regular file of every archive: path, archive,
 host, mtime, size and SHA-256, from
 .BR "borg list \-\-json\-lines" .
 It is cached under
 .I $XDG_STATE_HOME
-and built again from the repository whenever an archive is missing from
-it, or by
+and rebuilt from the repository when an archive is missing from it, or
+by
 .BR index .
 The logical archive is the newest entry of each path for each host.
 .B list
@@ -37,7 +38,7 @@ prints it,
 extracts from it, and
 .B release
 deletes the local files it holds, each only when its SHA-256 equals an
-entry of the index.
+index entry.
 A path two hosts stored with different content is restored twice, the
 newest at its name and the other at
 .IR <name>.<host> .
@@ -48,16 +49,17 @@ A filter is
 .BR \-\-older " <days>d"
 (unchanged in the last days) and
 .BR \-\-max " <size>"
-(the newest files, by mtime, up to the size), and paths; with none, the
+(the newest files, by mtime, up to the size), and paths; with none, this
+host's
 .B FILTER
-lines of this host in the manifest select.
+lines in the manifest select.
 .PP
 Records go to standard output, one per line, tab-separated, the id
 first; messages to standard error.
-Every command that writes takes
+Every writing command takes
 .B \-n
 to only report what it would do.
-Run it in the source or below it, or name that with
+Run it in the source or below, or name that with
 .BR \-C .
 A file released here stays in the logical archive only while an archive
 holding it is kept: deleting archives can drop it.

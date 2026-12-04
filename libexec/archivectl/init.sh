@@ -11,7 +11,7 @@ passphrase in pass. initialise is an alias.
 
 Options:
   -n, --dry-run       Report what would be written and write nothing.
-  --repo <url>        Use the repository at <url>, ssh:// or user@host:path.
+  --repo <url>        The repository at <url>, ssh:// or user@host:path.
   --no-pass           Keep the passphrase out of pass.
   --store-passphrase  Keep the passphrase of an older source in pass.
 HELP

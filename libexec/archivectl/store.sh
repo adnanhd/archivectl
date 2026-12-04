@@ -5,15 +5,17 @@ show_help() {
 Usage:
   archivectl store [-n] [--stats] [-m <text>]
 
-Store the files of the source the manifest includes, less those it
-excludes, as a new archive of this host, and print its record. borg runs
-in the source, so every host stores the same relative paths.
+Store what the manifest includes, less what it excludes, as a new archive
+of this host, and print its record. borg runs in the source, so every
+host stores the same relative paths; a path included from outside the
+source is stored by its absolute path, less the leading /, whole but for
+the EXCLUDE paths, as .archivectlignore is the source's.
 
 Options:
   -n, --dry-run  List on standard error what would be stored.
   --stats        Also print the statistics borg gives.
   -m, --message <text>
-                 Keep <text> in the archive's comment, after host=<host>.
+                 Keep <text> in the comment, after host=<host>.
 HELP
     exit 0
 }
@@ -63,17 +65,28 @@ comment() {
     printf 'host=%s%s\n' "$HOST" "${MESSAGE:+ $MESSAGE}"
 }
 
-# manifest_params: INCLUDE_PATHS, the INCLUDE paths of the manifest, or .
-# for none, and EXCLUDE_PARAMS also leaving out its EXCLUDE paths and the
-# configuration and ignore files
+# manifest_params: INCLUDE_PATHS, the INCLUDE paths of the manifest inside
+# the source, or . for none, then its absolute ones outside it, and
+# EXCLUDE_PARAMS first leaving out its EXCLUDE paths and the configuration
+# and ignore files, then taking each outside path whole, since the ignore
+# patterns that follow are the source's and would match its parents
 manifest_params() {
     local path
-    INCLUDE_PATHS=("${INCLUDE[@]}")
-    [ ${#INCLUDE_PATHS[@]} -gt 0 ] || INCLUDE_PATHS=(.)
-    for path in "${EXCLUDE[@]}"; do
-        EXCLUDE_PARAMS+=(--exclude "pp:$path")
+    local -a outside=() first=()
+    INCLUDE_PATHS=()
+    for path in "${INCLUDE[@]}"; do
+        if [[ "$path" == /* ]]; then outside+=("$path"); else INCLUDE_PATHS+=("$path"); fi
     done
-    EXCLUDE_PARAMS+=(--exclude 're:(^|/)\.archivectl(ignore)?$')
+    [ ${#INCLUDE_PATHS[@]} -gt 0 ] || INCLUDE_PATHS=(.)
+    INCLUDE_PATHS+=("${outside[@]}")
+    for path in "${EXCLUDE[@]}"; do
+        first+=(--exclude "pp:$path")
+    done
+    first+=(--exclude 're:(^|/)\.archivectl(ignore)?$')
+    for path in "${outside[@]}"; do
+        first+=(--pattern "+pp:$path")
+    done
+    EXCLUDE_PARAMS=("${first[@]}" "${EXCLUDE_PARAMS[@]}")
 }
 
 # is_warning STATUS: whether STATUS is one of borg's warnings, 1 or 100 to 127

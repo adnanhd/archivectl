@@ -6,7 +6,9 @@ Usage:
   archivectl include [-n] <path>...
 
 Add each <path> to the INCLUDE lines of the manifest, .archivectl, and drop
-it from its EXCLUDE lines. No file is read or written but the manifest.
+it from its EXCLUDE lines. Only the manifest is read or written. A path
+inside the source narrows what store archives to the included paths; one
+outside it is written absolute and stored beside the source.
 
 Options:
   -n, --dry-run  Report what would be written and write nothing.

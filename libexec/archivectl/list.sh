@@ -9,18 +9,18 @@ Usage:
   archivectl list entries
   archivectl list config
 
-One record per file of the logical archive, the newest each host stored:
-path, host, archive, mtime, size, sha256, and yes when the file here has
-that content, else no. Content one host has twice is shown once. With no
-filter, the FILTER lines of this host select, or else every file.
-archives prints one record per archive, oldest first: number, date,
-size, files, the size deleting it frees, and its comment; with --cached
-only number and date, from the cache, running no borg. entries prints
-the index: path, archive, host, mtime, size, sha256. config prints one
-record per directory archivectl keeps: config, data (the default backup
-root), state (logs, archive numbers, the index) and cache (what list
-archives --cached prints), its path, and env, xdg or default for where
-the path came from.
+One record per file of the logical archive, the newest each host
+stored: path, host, archive, mtime, size, sha256, and yes when the file
+here has that content, else no. Content one host has twice is shown
+once. With no filter, the FILTER lines of this host select, or else
+every file. archives prints one record per archive, oldest
+first: number, date, size, files, the size deleting it frees, and its
+comment; with --cached only number and date, from the cache, running no
+borg. entries prints the index: path, archive, host, mtime, size,
+sha256. config prints one record per directory archivectl keeps: config,
+data (the default backup root), state (logs, archive numbers, the index)
+and cache (what list archives --cached prints), its path, and env, xdg
+or default for where the path came from.
 
 Options:
   --host <h>        Only the files host <h> stored.

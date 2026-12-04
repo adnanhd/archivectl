@@ -185,7 +185,7 @@ bytes_of() {
 
 # source_paths CWD PATH...: each PATH, relative to CWD, as a path relative
 # to the source written as esc writes it, one a line; dies for a path
-# outside the source
+# outside the source, which with OUTSIDE=absolute is given as its absolute path
 source_paths() {
     local cwd="$1" source path relative
     shift
@@ -194,7 +194,10 @@ source_paths() {
         [[ "$path" == /* ]] || path="$cwd/$path"
         relative=$(realpath -m --relative-to="$source" -- "$path")
         case "$relative" in
-            ..|../*) die "'$path' is outside the source $source." $EXIT_INVALID_ARGS ;;
+            ..|../*)
+                [ "${OUTSIDE:-}" = absolute ] || die "'$path' is outside the source $source." $EXIT_INVALID_ARGS
+                relative=$(realpath -m -- "$path")
+                ;;
         esac
         escaped "$relative"
     done
@@ -347,8 +350,9 @@ local_sha256() {
 }
 
 # set_manifest ADD DROP CWD PATH...: in the manifest, add the line
-# ADD+=(PATH) and drop DROP+=(PATH) for each PATH, given relative to CWD;
-# with DRY_RUN=true only report it
+# ADD+=(PATH) and drop DROP+=(PATH) for each PATH, given relative to CWD,
+# written relative to the source or, outside it, absolute; with
+# DRY_RUN=true only report it
 set_manifest() {
     local add="$1" drop="$2" cwd="$3" path line other tmp
     shift 3
@@ -368,5 +372,5 @@ set_manifest() {
         chmod --reference="$CONFIG" "$tmp"
         mv -f -- "$tmp" "$CONFIG"
         say "added $line to $REPO_ROOT/$CONFIG"
-    done < <(source_paths "$cwd" "$@")
+    done < <(OUTSIDE=absolute source_paths "$cwd" "$@")
 }
