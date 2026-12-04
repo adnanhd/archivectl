@@ -20,13 +20,14 @@ index_dir() {
 }
 
 # archive_hosts: "name<TAB>host" of every numbered archive, by number; the
-# host is the one its comment host=<host> records, - for none
+# host is the one its comment host=<host> records, before any store -m
+# text, - for none
 archive_hosts() {
     local listing
     listing=$(borg list --format '{barchive}{TAB}{comment}{NL}' "$BORG_REPO") || return
     [ -n "$listing" ] || return 0
     LC_ALL=C awk -F '\t' -v OFS='\t' -v numbered="$NUMBERED" '
-        $1 ~ numbered { h = "-"; if ($2 ~ /^host=[A-Za-z0-9][A-Za-z0-9._-]*$/) h = substr($2, 6); print $1, h }' <<<"$listing" |
+        $1 ~ numbered { h = "-"; w = $2; sub(/ .*/, "", w); if (w ~ /^host=[A-Za-z0-9][A-Za-z0-9._-]*$/) h = substr(w, 6); print $1, h }' <<<"$listing" |
         LC_ALL=C sort -t _ -k1,1n
 }
 

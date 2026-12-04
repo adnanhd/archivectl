@@ -663,3 +663,22 @@ def test_the_ignore_file_reads_as_gitignore_does(sandbox: Sandbox) -> None:
                                 + archive_names(sandbox)[-1]], env=sandbox.env, capture_output=True, text=True,
                                check=True).stdout.split())
     assert {"tmp/f.txt", "plain/tmp/f.txt"}.isdisjoint(paths) and "skip.txt" in paths
+
+
+def test_store_keeps_the_message_in_the_comment(sandbox: Sandbox) -> None:
+    sandbox.initialise()
+    (sandbox.source / "plain" / "a.txt").write_text("a\n")
+    sandbox.env["ARCHIVECTL_HOST"] = "box"
+    before = sandbox.state()
+    dry = sandbox.run_ok("store", "-n", "-m", "before adding X")
+    assert "with the comment host=box before adding X" in dry.stderr
+    assert sandbox.state() == before
+    stored = sandbox.run_ok("store", "--message", "before adding X").stdout.strip()
+    assert RECORD.fullmatch(stored).group(6) == "host=box before adding X"
+    listed = sandbox.run_ok("list", "archives").stdout.splitlines()
+    assert [RECORD.fullmatch(line).group(6) for line in listed] == ["host=box before adding X"]
+    assert {line.split("\t")[1] for line in sandbox.run_ok("list").stdout.splitlines()} == {"box"}
+    plain = sandbox.run_ok("store").stdout.strip()
+    assert RECORD.fullmatch(plain).group(6) == "host=box"
+    refused = sandbox.run("store", "-m", "two\nlines")
+    assert refused.returncode == 2 and "takes one line of text" in refused.stderr

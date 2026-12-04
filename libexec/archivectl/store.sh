@@ -3,7 +3,7 @@
 show_help() {
     cat <<'HELP'
 Usage:
-  archivectl store [-n] [--stats]
+  archivectl store [-n] [--stats] [-m <text>]
 
 Store the files of the source the manifest includes, less those it
 excludes, as a new archive of this host, and print its record. borg runs
@@ -12,17 +12,25 @@ in the source, so every host stores the same relative paths.
 Options:
   -n, --dry-run  List on standard error what would be stored.
   --stats        Also print the statistics borg gives.
+  -m, --message <text>
+                 Keep <text> in the archive's comment, after host=<host>.
 HELP
     exit 0
 }
 
 run() {
-    local status=0 STATS=false
+    local status=0 STATS=false MESSAGE=""
     DRY_RUN=false
     while [ $# -gt 0 ]; do
         case "$1" in
             -n|--dry-run) DRY_RUN=true ;;
             --stats) STATS=true ;;
+            -m|--message)
+                [ $# -gt 1 ] || die "store: $1 needs a text." $EXIT_INVALID_ARGS
+                [[ "$2" != *[[:cntrl:]]* ]] || die "store: $1 takes one line of text." $EXIT_INVALID_ARGS
+                MESSAGE=$2
+                shift
+                ;;
             -h|--help) show_help ;;
             *) die "store: unknown argument '$1'" $EXIT_INVALID_ARGS ;;
         esac
@@ -40,7 +48,7 @@ run() {
         return 1
     elif [ "$DRY_RUN" = true ]; then
         next_number
-        say "would store archive $NUMBER of $REPO_ROOT for $HOST"
+        say "would store archive $NUMBER of $REPO_ROOT for $HOST with the comment $(comment)"
         borg create --dry-run --list "${EXCLUDE_PARAMS[@]}" "$BORG_REPO::$NUMBER" "${INCLUDE_PATHS[@]}" >&2 || status=$?
         ! is_warning "$status" || status=0
         cd -- "$REPO_ROOT"
@@ -48,6 +56,11 @@ run() {
         archive_source
     fi
     return "$status"
+}
+
+# comment: the archive's comment, host=HOST and then the -m text, if any
+comment() {
+    printf 'host=%s%s\n' "$HOST" "${MESSAGE:+ $MESSAGE}"
 }
 
 # manifest_params: INCLUDE_PATHS, the INCLUDE paths of the manifest, or .
@@ -86,7 +99,7 @@ archive_source() {
     # and the reader shows them as text, the statistics only with --stats;
     # drop_archive reads the fingerprint in them
     if BORG_EXIT_CODES=modern borg create --log-json --stats --list --filter=CE --compression lz4 \
-            --comment "host=$HOST" "${EXCLUDE_PARAMS[@]}" "$BORG_REPO::$name" "${INCLUDE_PATHS[@]}" 2>&1 |
+            --comment "$(comment)" "${EXCLUDE_PARAMS[@]}" "$BORG_REPO::$name" "${INCLUDE_PATHS[@]}" 2>&1 |
         tee "$BORG_OUTPUT" | STATS="$STATS" LC_ALL=C awk "$AWK_JSON$AWK_BORG_LOG" >&2; then
         status=0
     else
