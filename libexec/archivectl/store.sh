@@ -9,7 +9,9 @@ Store what the manifest includes, less what it excludes, as a new archive
 of this host, and print its record. borg runs in the source, so every
 host stores the same relative paths; a path included from outside the
 source is stored by its absolute path, less the leading /, whole but for
-the EXCLUDE paths, as .archivectlignore is the source's.
+the EXCLUDE paths, as .archivectlignore is the source's. With
+STORE_WITHIN=<days> in the config, only files changed within that many
+days are stored (find -mtime), and .archivectlignore is not read.
 
 Options:
   -n, --dry-run  List on standard error what would be stored.
@@ -42,6 +44,7 @@ run() {
     this_host
     build_exclude_params borg
     manifest_params
+    within_source
     # borg runs in SOURCE_DIR, entered here, so that a failure to enter it
     # is not taken for one of borg's
     if [ ! -d "$SOURCE_DIR" ] || [ ! -r "$SOURCE_DIR" ] || ! cd -- "$SOURCE_DIR" 2>/dev/null; then
@@ -51,7 +54,7 @@ run() {
     elif [ "$DRY_RUN" = true ]; then
         next_number
         say "would store archive $NUMBER of $REPO_ROOT for $HOST with the comment $(comment)"
-        borg create --dry-run --list "${EXCLUDE_PARAMS[@]}" "$BORG_REPO::$NUMBER" "${INCLUDE_PATHS[@]}" >&2 || status=$?
+        borg create --dry-run --list "${EXCLUDE_PARAMS[@]}" "$BORG_REPO::$NUMBER" "${SOURCE_ARGS[@]}" <"$SOURCE_INPUT" >&2 || status=$?
         ! is_warning "$status" || status=0
         cd -- "$REPO_ROOT"
     else
@@ -89,6 +92,27 @@ manifest_params() {
     EXCLUDE_PARAMS=("${first[@]}" "${EXCLUDE_PARAMS[@]}")
 }
 
+# within_source: SOURCE_ARGS and SOURCE_INPUT for borg create, the included
+# paths, or with STORE_WITHIN only the files changed within that many days
+within_source() {
+    SOURCE_ARGS=("${INCLUDE_PATHS[@]}") SOURCE_INPUT=/dev/null
+    [ -n "${STORE_WITHIN:-}" ] || return 0
+    [[ "$STORE_WITHIN" =~ ^[0-9]+$ ]] || die "$CONFIG: STORE_WITHIN=$STORE_WITHIN is not a number of days." $EXIT_CONFIG_ERROR
+    local path
+    local -a starts=() prune=(-name .archivectl -o -name .archivectlignore)
+    for path in "${EXCLUDE[@]}"; do
+        if [[ "$path" == /* ]]; then prune+=(-o -path "$path"); else prune+=(-o -path "./${path#./}"); fi
+    done
+    for path in "${INCLUDE_PATHS[@]}"; do
+        if [ "$path" = . ] || [[ "$path" == /* ]]; then starts+=("$path"); else starts+=("./${path#./}"); fi
+    done
+    SOURCE_INPUT=$(mktemp)
+    trap 'rm -f "$SOURCE_INPUT"' EXIT
+    ( cd -- "$SOURCE_DIR" && find "${starts[@]}" \( "${prune[@]}" \) -prune -o \
+        \( -type f -o -type l \) -mtime "-$STORE_WITHIN" -print ) | sed 's#^\./##' >"$SOURCE_INPUT"
+    SOURCE_ARGS=(--paths-from-stdin)
+}
+
 # is_warning STATUS: whether STATUS is one of borg's warnings, 1 or 100 to 127
 is_warning() {
     [ "$1" -eq 1 ] || { [ "$1" -ge 100 ] && [ "$1" -le 127 ]; }
@@ -106,13 +130,13 @@ archive_source() {
     printf '%s\n' "$NUMBER" >"$SEQUENCE"
     unlock_sequence
     BORG_OUTPUT=$(mktemp "${LOG_FILE%.log}.borg.XXXXXX")
-    trap 'rm -f "$BORG_OUTPUT"' EXIT
+    trap 'rm -f "$BORG_OUTPUT"; [ "$SOURCE_INPUT" = /dev/null ] || rm -f "$SOURCE_INPUT"' EXIT
     # status is borg's own, PIPESTATUS[0]; --log-json keeps the file status
     # lines (C: changed while read, E: not read) apart from borg's messages,
     # and the reader shows them as text, the statistics only with --stats;
     # drop_archive reads the fingerprint in them
     if BORG_EXIT_CODES=modern borg create --log-json --stats --list --filter=CE --compression lz4 \
-            --comment "$(comment)" "${EXCLUDE_PARAMS[@]}" "$BORG_REPO::$name" "${INCLUDE_PATHS[@]}" 2>&1 |
+            --comment "$(comment)" "${EXCLUDE_PARAMS[@]}" "$BORG_REPO::$name" "${SOURCE_ARGS[@]}" <"$SOURCE_INPUT" 2>&1 |
         tee "$BORG_OUTPUT" | STATS="$STATS" LC_ALL=C awk "$AWK_JSON$AWK_BORG_LOG" >&2; then
         status=0
     else

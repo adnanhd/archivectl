@@ -290,6 +290,17 @@ def test_list_older_reads_back_into_release(ages: list[int], cut: int, changed: 
             assert (box.source / path).exists() != gone
 
 
+def test_store_within_leaves_older_files_out(sandbox: Sandbox) -> None:
+    sandbox.initialise()
+    with (sandbox.source / ".archivectl").open("a") as config:
+        config.write("STORE_WITHIN=30\n")
+    write(sandbox.source / "old", "old\n", age_days=40)
+    write(sandbox.source / "new", "new\n", age_days=1)
+    as_host(sandbox, "ha", "store")
+    paths = {row[0] for row in records(as_host(sandbox, "ha", "list").stdout)}
+    assert "new" in paths and "old" not in paths
+
+
 def test_prune_dry_run_keeps_every_archive(sandbox: Sandbox) -> None:
     sandbox.initialise()
     as_host(sandbox, "ha", "store")

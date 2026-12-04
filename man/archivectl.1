@@ -116,7 +116,7 @@ Report what would be written and write nothing.
 .PD
 .SS "archivectl store [\-n] [\-\-stats] [\-m <text>]"
 .PP
-Store what the manifest includes, less what it excludes, as a new archive of this host, and print its record. borg runs in the source, so every host stores the same relative paths; a path included from outside the source is stored by its absolute path, less the leading /, whole but for the EXCLUDE paths, as .archivectlignore is the source's.
+Store what the manifest includes, less what it excludes, as a new archive of this host, and print its record. borg runs in the source, so every host stores the same relative paths; a path included from outside the source is stored by its absolute path, less the leading /, whole but for the EXCLUDE paths, as .archivectlignore is the source's. With \%STORE_WITHIN=<days> in the config, only files changed within that many days are stored (find \-mtime), and .archivectlignore is not read.
 .PD 0
 .TP 22n
 \fB\-n\fR, \fB\-\-dry\-run\fR

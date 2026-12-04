@@ -74,6 +74,14 @@ deletes an archive when given no
 .BR \-\-keep\-within ;
 default
 .BR 10y .
+.TP
+.B STORE_WITHIN
+A number of days: when set,
+.B store
+stores only the files changed within that many days, as
+.B find \-mtime
+finds them, and does not read
+.IR .archivectlignore .
 .PP
 When no directory at or above the current one holds the file, the
 command ends with status 1; a file that leaves a required variable empty
