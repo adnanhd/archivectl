@@ -249,23 +249,40 @@ unlock_sequence() {
 }
 
 # require_archive ID...: NUMBERS and NAMES, the number and the name of the
-# archive each ID names by its number or its name, once each; dies unless
-# every ID names one
+# archive each ID names by its number or its name, once each; an ID that
+# names none is said on stderr with the nearest archive, and the status is
+# then 1. A failing borg list ends the run with borg's status.
 require_archive() {
-    local entries id found
-    local -a missing=()
+    local entries id found status=0
     NUMBERS=() NAMES=()
-    entries=$(archive_entries)
+    entries=$(archive_entries) || exit
     for id in "$@"; do
         found=$(ID="$id" LC_ALL=C awk -F '\t' '$1 "" == ENVIRON["ID"] "" || $3 "" == ENVIRON["ID"] "" { print $1 "\t" $3; exit }' <<<"$entries")
         if [ -z "$found" ]; then
-            missing+=("$id")
+            echo "$PROG: no such archive: $id$(nearest_archive "$id" "$entries")" >&2
+            status=1
         elif [[ " ${NUMBERS[*]} " != *" ${found%%$'\t'*} "* ]]; then
             NUMBERS+=("${found%%$'\t'*}")
             NAMES+=("${found#*$'\t'}")
         fi
     done
-    [ ${#missing[@]} -eq 0 ] || die "no such archive: ${missing[*]}"
+    return "$status"
+}
+
+# nearest_archive ID ENTRIES: "; did you mean N?" for the archive number of
+# ENTRIES nearest in value to the number ID, the smaller of two, or for the
+# name nearest in spelling to any other ID; nothing without one
+nearest_archive() {
+    if [[ "$1" =~ ^[0-9]+$ ]]; then
+        ID="$1" LC_ALL=C awk -F '\t' '
+            function gap(a, b) { return a > b ? a - b : b - a }
+            $1 != "" && (best == "" || gap($1, ENVIRON["ID"] + 0) < gap(best, ENVIRON["ID"] + 0)) { best = $1 }
+            END { if (best != "") printf "; did you mean %s?", best }' <<<"$2"
+    else
+        local -a names
+        mapfile -t names < <(cut -f3 <<<"$2")
+        spelling_hint "$1" ${names[@]+"${names[@]}"}
+    fi
 }
 
 # with_sizes: every entry "number<TAB>date<TAB>name<TAB>borg id" read on

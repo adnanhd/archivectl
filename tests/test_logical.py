@@ -12,7 +12,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from conftest import Sandbox
+from conftest import TOOL, Sandbox
 
 
 def write(path: Path, text: str, age_days: float = 0) -> None:
@@ -135,6 +135,32 @@ def test_release_deletes_a_file_whose_content_another_host_stored(two_hosts: tup
     write(box.source / "d" / "f", "from hb\n")
     as_host(box, "ha", "release", "d/f")
     assert not (box.source / "d" / "f").exists()
+
+
+def test_list_restore_and_release_say_a_path_they_lack_and_act_on_the_others(sandbox: Sandbox) -> None:
+    sandbox.populate()
+    listed = sandbox.run_ok("list", "a.txt").stdout
+    before = sandbox.state()
+    for args, says in [(["list", "nosuch"], "the archive has no file at nosuch"),
+                       (["list", "a.tx"], "the archive has no file at a.tx; did you mean a.txt?"),
+                       (["restore", "-n", "nosuch"], "the archive has no file at nosuch"),
+                       (["release", "-n", "nosuch"], "the source has no file at nosuch")]:
+        result = sandbox.run(*args)
+        assert (result.returncode, result.stdout, result.stderr) == (1, "", f"{TOOL.name}: {says}\n"), args
+    result = sandbox.run("list", "archivse")
+    assert (result.returncode, result.stdout) == (2, "")
+    assert result.stderr == f"{TOOL.name}: list: unknown kind 'archivse'; did you mean archives?\n"
+    assert sandbox.state() == before
+    near = f"{TOOL.name}: the archive has no file at plain/pp.txt; did you mean plain/p.txt?\n"
+    result = sandbox.run("list", "plain/pp.txt", "a.txt")
+    assert (result.returncode, result.stdout, result.stderr) == (1, listed, near)
+    result = sandbox.run("release", "-n", "plain/pp.txt", "a.txt")
+    assert result.returncode == 1 and near.replace("archive", "source") in result.stderr
+    assert "would release a.txt" in result.stderr
+    (sandbox.source / "a.txt").unlink()
+    result = sandbox.run("restore", "plain/pp.txt", "a.txt")
+    assert (result.returncode, result.stdout) == (1, "") and near in result.stderr
+    assert (sandbox.source / "a.txt").read_text() == "outer\n"
 
 
 def test_release_with_nothing_selected_does_nothing(two_hosts: tuple[Sandbox, Path]) -> None:

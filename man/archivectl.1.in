@@ -83,13 +83,14 @@ archivectl list archives \-\-older 90 | archivectl delete \-n
 Success, also when there was nothing to do.
 .TP
 .B 1
-An error: no backup source here, an id that names no archive, a
-passphrase needed with no terminal to ask on, or a wrong one.
+An error: no backup source here, a passphrase needed with no terminal to
+ask on, or a wrong one; or a path or id given that names nothing, said
+with the nearest one while the others still act.
 .TP
 .B 2
-A wrong invocation: an unknown command or option, a missing value or
-id, or ids given and piped in together; a misspelt command or option is
-named with the nearest spelling.
+A wrong invocation: an unknown command, option or kind of list, a
+missing value or id, or ids given and piped in together; a misspelt one
+is named with the nearest spelling.
 .TP
 .B 3
 The

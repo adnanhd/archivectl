@@ -217,6 +217,48 @@ read_paths() {
     fi
 }
 
+# has_path PATH ROWS: whether PATH is ., or the first field of one of the
+# tab-separated ROWS, or a directory above one
+has_path() {
+    [ "$1" != . ] || return 0
+    P="$1" LC_ALL=C awk -F '\t' '$1 == ENVIRON["P"] || index($1, ENVIRON["P"] "/") == 1 { found = 1; exit }
+        END { exit !found }' <<<"$2"
+}
+
+# nearest_path PATH ROWS: "; did you mean P?" for P, of the paths that are
+# the first fields of the tab-separated ROWS and the directories above
+# them, the one next to PATH nearest in spelling to it; nothing without one
+nearest_path() {
+    local parent prefix=""
+    local -a near
+    parent=$(dirname -- "$1")
+    [ "$parent" = . ] || prefix="$parent/"
+    mapfile -t near < <(PREFIX="$prefix" LC_ALL=C awk -F '\t' '
+        substr($1, 1, length(ENVIRON["PREFIX"])) == ENVIRON["PREFIX"] {
+            rest = substr($1, length(ENVIRON["PREFIX"]) + 1)
+            sub(/\/.*/, "", rest)
+            if (rest != "" && !seen[rest]++) print ENVIRON["PREFIX"] rest
+        }' <<<"$2")
+    spelling_hint "$1" ${near[@]+"${near[@]}"}
+}
+
+# drop_missing WHAT ROWS: PATHS without each path has_path does not find in
+# ROWS, said on stderr as one WHAT has no file at, with the nearest path;
+# returns 1 when it dropped one
+drop_missing() {
+    local path kept="" status=0
+    while IFS= read -r path; do
+        if has_path "$path" "$2"; then
+            kept+="$path"$'\n'
+        else
+            echo "$PROG: $1 has no file at $path$(nearest_path "$path" "$2")" >&2
+            status=1
+        fi
+    done <<<"$PATHS"
+    PATHS="${kept%$'\n'}"
+    return "$status"
+}
+
 # select_rows CLAUSE...: of the view rows read on stdin, those any CLAUSE
 # selects, a clause being "host=H within=DAYS older=DAYS max=BYTES
 # paths=P1<NL>P2",

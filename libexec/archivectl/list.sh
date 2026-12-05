@@ -35,7 +35,7 @@ HELP
 }
 
 run() {
-    local cwd
+    local cwd entries kind status=0
     cwd=$(pwd)
     case "${1:-}" in
         archives)
@@ -67,8 +67,20 @@ run() {
     this_host
     PATHS=""
     [ ${#FILTER_ARGS[@]} -eq 0 ] || PATHS=$(source_paths "$cwd" "${FILTER_ARGS[@]}")
+    entries=$(index_entries)
+    if [ -n "$PATHS" ]; then
+        # a first word near a kind that names no file is a misspelt kind
+        kind=$(spelling_hint "${FILTER_ARGS[0]}" archives entries config)
+        [ -z "$kind" ] || has_path "${PATHS%%$'\n'*}" "$entries" ||
+            die "list: unknown kind '${FILTER_ARGS[0]}'$kind" $EXIT_INVALID_ARGS
+        # a path under which the index has no file is said, and the others are listed
+        drop_missing "the archive" "$entries" || status=1
+        [ -n "$PATHS" ] || return "$status"
+    fi
     given_clause
-    index_entries | view | select_rows "${CLAUSES[@]}" | with_local
+    [ -n "$entries" ] || return "$status"
+    view <<<"$entries" | select_rows "${CLAUSES[@]}" | with_local
+    return "$status"
 }
 
 # with_local: each view row read on stdin with yes or no after it, yes

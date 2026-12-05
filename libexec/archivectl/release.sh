@@ -22,7 +22,7 @@ HELP
 }
 
 run() {
-    local cwd candidates kept path sha arg
+    local cwd candidates kept path sha arg files status=0
     local -a rest=()
     cwd=$(pwd)
     PROGRESS=release PIPED=false DRY_RUN=false
@@ -40,7 +40,13 @@ run() {
     read_paths "$cwd" "${FILTER_ARGS[@]}"
     ENTRIES=$(index_entries)
     if [ -n "$PATHS" ]; then
-        candidates=$(local_files | LC_ALL=C awk -F '\t' 'NR == FNR { p[$0] = 1; next }
+        files=$(local_files)
+        if [ "$PIPED" = false ]; then
+            # a path given under which the source has no file is said, and the others are released
+            drop_missing "the source" "$files" || status=1
+            [ -n "$PATHS" ] || return "$status"
+        fi
+        candidates=$(printf '%s' "$files" | LC_ALL=C awk -F '\t' 'NR == FNR { p[$0] = 1; next }
             { for (q in p) if (q == "." || $0 == q || index($0, q "/") == 1) { print; next } }' <(printf '%s\n' "$PATHS") -)
     elif [ "$PIPED" = true ]; then
         return 0
@@ -55,7 +61,7 @@ run() {
         kept=$(view <<<"$ENTRIES" | select_rows "${CLAUSES[@]}" | cut -f1)
         candidates=$(local_files | LC_ALL=C awk 'NR == FNR { k[$0] = 1; next } !($0 in k)' <(printf '%s\n' "$kept") -)
     fi
-    [ -n "$candidates" ] || return 0
+    [ -n "$candidates" ] || return "$status"
     [ "$DRY_RUN" = true ] || open_log
     while IFS= read -r path; do
         sha=$(local_sha256 "$path")
@@ -69,6 +75,7 @@ run() {
             say "released $(raw "$path")"
         fi
     done <<<"$candidates"
+    return "$status"
 }
 
 # local_files: the regular files of the source, relative to it, as esc

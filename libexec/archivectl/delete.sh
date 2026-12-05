@@ -16,7 +16,7 @@ HELP
 }
 
 run() {
-    local i
+    local i status=0
     local -a ids=()
     DRY_RUN=false
     while [ $# -gt 0 ]; do
@@ -31,16 +31,19 @@ run() {
     read_ids "${ids[@]}"
     [ ${#IDS[@]} -gt 0 ] || return 0
     enter_repository BORG_REPO
-    require_archive "${IDS[@]}"
+    # an id that names no archive is said and the others are deleted
+    require_archive "${IDS[@]}" || status=1
     if [ "$DRY_RUN" = true ]; then
         for i in "${NUMBERS[@]}"; do
             say "would delete archive $i"
         done
-        return 0
+        return "$status"
     fi
+    [ ${#NAMES[@]} -gt 0 ] || return "$status"
     open_log
     borg delete "$BORG_REPO" "${NAMES[@]}" >&2
     for i in "${NUMBERS[@]}"; do
         say "deleted archive $i"
     done
+    return "$status"
 }

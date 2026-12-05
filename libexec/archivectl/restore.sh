@@ -24,7 +24,7 @@ HELP
 }
 
 run() {
-    local cwd plan
+    local cwd plan status=0
     local -a rest=()
     cwd=$(pwd)
     PROGRESS=restore PIPED=false DRY_RUN=false TARGET=""
@@ -47,13 +47,19 @@ run() {
     this_host
     read_paths "$cwd" "${FILTER_ARGS[@]}"
     [ "$PIPED" = false ] || [ -n "$PATHS" ] || return 0
-    given_clause
     TARGET="${TARGET:-$(realpath -m -- "$REPO_ROOT/$SOURCE_DIR")}"
     ENTRIES=$(index_entries)
+    if [ "$PIPED" = false ] && [ -n "$PATHS" ]; then
+        # a path under which the index has no file is said, and the others are restored
+        drop_missing "the archive" "$ENTRIES" || status=1
+        [ -n "$PATHS" ] || return "$status"
+    fi
+    given_clause
     plan=$(view <<<"$ENTRIES" | select_rows "${CLAUSES[@]}" | targets)
-    [ -n "$plan" ] || return 0
+    [ -n "$plan" ] || return "$status"
     [ "$DRY_RUN" = true ] || open_log
     extract_plan "$plan"
+    return "$status"
 }
 
 # targets: each view row read on stdin as "target<TAB>row": the first row

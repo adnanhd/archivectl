@@ -172,11 +172,34 @@ def test_a_misspelt_filter_word_names_the_nearest(sandbox: Sandbox) -> None:
 
 
 @pytest.mark.parametrize("bad", ["nosuch", "..", "*"])
-def test_delete_refuses_an_unknown_name(populated: Sandbox, listings: dict[Path, str], bad: str) -> None:
-    before = populated.state()
-    result = populated.run("delete", stdin=listings[populated.source] + bad + "\n")
-    assert (result.returncode, result.stdout) == (1, "")
-    assert populated.state() == before
+def test_delete_says_an_unknown_name_and_deletes_the_others(sandbox: Sandbox, bad: str) -> None:
+    sandbox.populate()
+    sandbox.run_ok("store")
+    first, *rest = record_names(sandbox.run_ok("list", "archives").stdout)
+    before = sandbox.state()
+    alone = sandbox.run("delete", stdin=bad + "\n")
+    assert (alone.returncode, alone.stdout, alone.stderr) == (1, "", f"{TOOL.name}: no such archive: {bad}\n")
+    assert sandbox.state() == before
+    result = sandbox.run("delete", stdin=f"{first}\n{bad}\n")
+    assert (result.returncode, result.stdout) == (1, "") and f"no such archive: {bad}\n" in result.stderr
+    assert record_names(sandbox.run_ok("list", "archives").stdout) == rest and rest
+
+
+def archive_names(box: Sandbox) -> list[str]:
+    return subprocess.run(["borg", "list", "--short", str(box.repository())], env=box.env, capture_output=True,
+                          text=True, check=True).stdout.split()
+
+
+def test_a_missing_number_names_the_nearest_and_a_missing_name_the_closest(sandbox: Sandbox) -> None:
+    sandbox.initialise()
+    numbers = [record_names(sandbox.run_ok("store").stdout)[0] for _ in range(2)]
+    name = sorted(archive_names(sandbox), key=lambda archive: int(archive.split("_")[0]))[1]
+    typo = name[:-1] + ("1" if name.endswith("0") else "0")
+    for args, says in [(["delete", "-n", "99"], f"no such archive: 99; did you mean {numbers[1]}?"),
+                       (["delete", "-n", "0"], f"no such archive: 0; did you mean {numbers[0]}?"),
+                       (["delete", "-n", typo], f"no such archive: {typo}; did you mean {name}?")]:
+        result = sandbox.run(*args)
+        assert (result.returncode, result.stdout, result.stderr) == (1, "", f"{TOOL.name}: {says}\n"), args
 
 
 def checkout_copy(tmp_path: Path) -> Path:
