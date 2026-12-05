@@ -1,65 +1,216 @@
 # archivectl
 
-One encrypted [BorgBackup](https://www.borgbackup.org/) repository as one logical archive that several hosts store into, each keeping a filtered view of it on its disk, the repository here or on another host over ssh, the passphrase kept in [pass](https://www.passwordstore.org/). The shared shell code is the `lib` submodule, [backuplib](https://github.com/adnanhd/backuplib).
+Keep one encrypted [BorgBackup](https://www.borgbackup.org/) repository as one logical archive that several hosts
+store into.
+
+Each host stores its files into the same repository and keeps only a filtered view of them on its disk. `archivectl`
+lists the newest version of every file any host stored, restores it, and deletes the local files the archive holds.
+The repository is here or on another host over ssh; its passphrase is kept in [pass](https://www.passwordstore.org/).
 
 ## Install
 
-```bash
-git clone --recurse-submodules git@github.com:adnanhd/archivectl.git
-cd archivectl
-make install        # into ~/.local; PREFIX=/usr DESTDIR=pkg for a package
-make test           # pytest and Hypothesis, in scratch directories
+```sh
+git clone --recurse-submodules <url> archivectl && cd archivectl
+make install                            # into ~/.local
+make install PREFIX=/usr DESTDIR=pkg    # into a package
 ```
 
-`make install` puts the command in `PREFIX/bin`, its modules, `libexec/logical.sh` and `lib/common.sh` in `PREFIX/lib/archivectl`, the bash, fish and zsh completions under `PREFIX/share` and the manual pages `archivectl(1)` and `archivectl(5)`. Run from the checkout, `archivectl` uses `libexec/archivectl/` and `lib/` next to it.
+`make install` puts the command in `PREFIX/bin`, its modules, `libexec/logical.sh` and `lib/common.sh` in
+`PREFIX/lib/archivectl`, the bash, fish and zsh completions under `PREFIX/share`, and the man pages `archivectl(1)`
+and `archivectl(5)`.
+
+It needs bash and borg, and pass unless `init --no-pass`. Run from the checkout, `archivectl` uses
+`libexec/archivectl/` and `lib/` next to it. `lib` is the backuplib submodule.
+
+## Usage
+
+```sh
+archivectl init                                       # make the current directory a source, with a new repository
+archivectl init --repo ssh://server1/srv/borg/papers  # the repository on another host
+archivectl include notes papers                       # the paths store archives
+archivectl exclude papers/tmp                         # and one it leaves out
+archivectl store -m "end of term"                     # a new archive of this host
+archivectl list --within 30d                          # each file any host changed in the last 30 days
+archivectl restore --host laptop --max 1G             # the newest 1G of what host laptop stored
+archivectl release -n                                 # what this host's FILTER lines leave out, to delete here
+archivectl status                                     # the source, its repository, how many, how big
+```
+
+Every command that writes takes `-n` and then only reports what it would do. `list` prints one tab-separated record
+per line, the path or id first, and `restore`, `release` and `delete` read them back from stdin:
+
+```sh
+archivectl list --within 30d | archivectl restore -n          # what would come back
+archivectl list --older 180d | archivectl release -n          # the files unchanged for 180 days, to delete here
+archivectl list archives --older 90 | archivectl delete -n    # the archives older than 90 days
+BORG_RSH='ssh -i ~/.ssh/backup_ed25519' archivectl init --repo ssh://backup@example.org/./repo
+```
 
 ## Commands
 
-```
-archivectl [-C <dir>] <command> [<options>]
+| Command | What it does |
+| --- | --- |
+| `init [-n] [--repo URL] [--no-pass] [--store-passphrase] [PATH]` | Make PATH, or the current directory, a source with an encrypted Borg repository, its passphrase kept in pass |
+| `include [-n] PATH...`, `exclude [-n] PATH...` | Add paths to the `INCLUDE` or `EXCLUDE` lines of the manifest, `.archivectl`, and drop them from the other |
+| `store [-n] [--stats] [-m TEXT]` | Store what the manifest includes, less what it excludes, as a new archive of this host, and print its record |
+| `list [FILTER...] [PATH...]` | One record per file of the logical archive: path, host, archive, mtime, size, sha256, and `yes` when the file here has that content, else `no` |
+| `list archives [--human-readable] [--older N] [--newer N] [--first N] [--last N] [--except-last N]` | One record per archive, oldest first: number, date, size, files, the size deleting it frees, comment |
+| `list archives --cached` | The number and date of each archive, from the cache, running no borg |
+| `list entries` | The index: path, archive, host, mtime, size, sha256 |
+| `list config` | The config, data, state and cache directories, each with where it came from |
+| `restore [-n] [--to DIR] [FILTER...] [PATH...]` | Extract the newest version of each file selected, whichever host stored it, into the source or DIR |
+| `release [-n] [FILTER...] [PATH...]` | Delete the local files the archive holds: those given or piped in, or those this host's view leaves out |
+| `index [-n]` | Build the index again from the repository |
+| `status` | One record of the source here: source, repository, number of archives, number and date of the newest, bytes it takes |
+| `delete [-n] [ID...]` | Delete the archives named, or else those whose ids begin the lines on stdin |
+| `prune [-n] [--keep-within I]` | Delete the archives older than I, a borg interval such as `30d`, else `KEEP_WITHIN`, else `10y` |
+| `check` | Check the repository with `borg check`; the status is borg's |
+| `export-key [--paper]` | Print the key of the repository, for a copy kept away from it; `--paper` for typing it back by hand |
+| `change-passphrase [-n]` | Give the repository a new passphrase, typed twice or `BORG_NEW_PASSPHRASE`, also in the pass entry |
 
-init [-n] [--repo <url>] [--no-pass] [--store-passphrase] [<path>]
-include [-n] <path>...
-exclude [-n] <path>...
-store [-n] [--stats]
-list [--host <h>] [--within <days>d] [--max <size>] [<path>...]
-list archives [--human-readable] [--older N] [--newer N] [--first N] [--last N]
-list archives --cached
-list entries
-restore [-n] [--to <dir>] [--host <h>] [--within <days>d] [--max <size>] [<path>...]
-release [-n] [--host <h>] [--within <days>d] [--max <size>] [<path>...]
-index [-n]
-status
-delete [-n] [<id>...]
-prune [-n] [--keep-within <i>]
-check
-export-key [--paper]
-change-passphrase [-n]
-```
+`archivectl -h` fits one screen, `archivectl COMMAND -h` covers one command, and `man archivectl` and
+`man 5 archivectl` have the details. `delete` and `prune` leave the space to `borg compact`.
 
-`store` runs borg inside the source, so every host stores the same relative paths, and puts `host=<host>` in the archive's comment (`ARCHIVECTL_HOST`, else the short host name). The index (path, archive, host, mtime, size, sha256 of every file of every archive) comes from `borg list --json-lines`, is cached per archive in `~/.local/state/archivectl/<repository>.index/` and is built again by `index`. `list` prints the newest entry of each path for each host with a last field yes or no for whether the file here has that content; `restore` extracts those, a path two hosts stored with different content written as `<name>` and `<name>.<host>`; `release` deletes a local file only when its sha256 equals an index entry. Both read the paths `list` prints on stdin. `list archives` and `delete` work on archives, named `N_YYYY-MM-DD_HHMMSS`; `list archives --cached` prints the number and date of each from a cache in `~/.cache/archivectl/` that every command listing the archives keeps, running no borg, and the completions offer those numbers to `delete`. `prune` deletes the archives older than `--keep-within <i>`, else `KEEP_WITHIN`, else `10y`, with `borg prune --keep-within`; `borg compact` frees the space. `initialise` is an alias of `init`; `create` stays as a hidden alias of `store` while schlenk runs it. `-n` reports and writes nothing. `-V` prints the version: the newest `v` tag, the commit, `-dirty` for a changed tree, and the commit's date, which `make install` writes into the installed copy. A misspelt command, option or kind of `list` ends the run with status 2 and names the nearest spelling. A path or id given that names nothing is said with the nearest one, the others still act, and the status is 1.
+Without a command, `archivectl` prints the status of the source here, then the help. `-C DIR` runs in DIR, and
+`initialise` is an alias of `init`; `create` stays a hidden alias of `store` while schlenk runs it.
+
+`-V` prints the version: the newest `v` tag, the commit, `-dirty` for a changed tree, and the commit's date, which
+`make install` writes into the installed copy.
+
+## The logical archive
+
+`store` runs borg inside the source, so that every host stores the same relative paths whatever its home directory,
+and puts `host=<host>` in the archive's comment, before the `-m` text. Archives are named `N_YYYY-MM-DD_HHMMSS`.
+
+The index holds every regular file of every archive: path, archive, host, mtime, size and SHA-256, from
+`borg list --json-lines`. It is cached per archive, and built again when an archive is missing from it or by `index`.
+
+The logical archive is the newest entry of each path for each host. `list` prints it, `restore` extracts from it,
+and `release` deletes the local files it holds, each only when its SHA-256 equals an index entry.
+
+A path two hosts stored with different content is restored twice, the newest at its name and the other at
+`<name>.<host>`. `restore` keeps a file here whose content the index does not hold, and does not write over it.
+
+A file released here stays in the logical archive only while an archive holding it is kept: deleting or pruning
+archives can drop it.
+
+## Filters
+
+`list`, `restore` and `release` take filters and paths. For `list` and `restore`, with none, this host's `FILTER`
+lines select, or else every file.
+
+| Filter | `list` and `restore` | `release` |
+| --- | --- | --- |
+| `--host H` | Only the files host H stored | Keeps the files host H stored, releases the rest |
+| `--within Nd` | Only the files changed in the last N days | Keeps those |
+| `--older Nd` | Only the files unchanged in the last N days | Keeps those |
+| `--max SIZE` | Only the newest files, by mtime, up to SIZE, as `1G` | Keeps those |
+
+`release` deletes the files at or below the paths given or piped in; else, with filters, what they leave out, or else
+what this host's `FILTER` lines leave out. With neither paths nor filters nor `FILTER` lines it does nothing.
 
 ## Configuration
 
-`init` writes `.archivectl` into the source, a bash file the other commands source from the nearest directory at or above the current one: `SOURCE_DIR`, `BORG_REPO` (`$BORG_BACKUP_ROOT/<path as a name>`, or the `--repo` location), `BORG_PASSCOMMAND` (`pass show archivectl/<name>`), for a repository on another host the `BORG_RSH` set at init, and the manifest: `INCLUDE+=(<path>)` and `EXCLUDE+=(<path>)` lines that `include` and `exclude` write (a path outside the source written absolute; `store` archives an absolute `INCLUDE` beside the source, by its absolute path less the leading `/`, whole but for the `EXCLUDE` paths, since the ignore file is the source's), and `FILTER+=('<host> path=<path> within=30d max=1G')` lines, the view each host keeps; and, if set, `KEEP_WITHIN` (the borg interval `prune` keeps, default `10y`) and `STORE_WITHIN` (a number of days: `store` then stores only the files changed within them, as `find -mtime` finds them, and does not read `.archivectlignore`). A line that sets any other variable, or a `FILTER` word other than these, ends the command with status 3 and names the nearest key or word. `BORG_BACKUP_ROOT` defaults to `/data/backup/borg` when `/data` is a mount point, else `~/.borg_backups`.
+`init` writes `.archivectl` into the source, a bash file that every other command reads from the nearest directory
+at or above the current one. `archivectl list config` prints the config, data, state and cache directories, each
+with `env`, `xdg` or `default`.
 
-`.archivectlignore` beside it lists what `store` leaves out, one gitignore-style pattern a line; without it `.cache`, `tmp` and `__pycache__` are left out. Logs go to `~/.local/state/archivectl/`.
-
-## Examples
-
-```bash
-archivectl init && archivectl include notes && archivectl store
-archivectl list --within 30d | archivectl restore -n  # what would come back
-archivectl release -n                                 # what this host's FILTER lines leave out
-archivectl list archives --older 90 | archivectl delete -n
-BORG_RSH='ssh -i ~/.ssh/borgbase_ed25519' archivectl init --repo ssh://xxxx@xxxx.repo.borgbase.com/./repo
+```sh
+SOURCE_DIR=./
+BORG_REPO=/srv/backup/borg/srv__data__papers
+BORG_PASSCOMMAND=pass\ show\ \'archivectl/srv__data__papers\'
+INCLUDE+=(notes)
+INCLUDE+=(papers)
+EXCLUDE+=(papers/tmp)
+FILTER+=('laptop path=papers within=30d max=1G')
+FILTER+=('server1')
 ```
 
-`archivectl --help` fits one screen, `archivectl <command> --help` covers one command, and `man archivectl` and `man 5 archivectl` cover the rest. `scripts/gen-docs.py` writes `man/archivectl.1` from the source and `man/archivectl.1.in`, and the bash, fish and zsh completions from the help and the `OPERANDS` table of the dispatcher, which names the values of each operand: directories, files, or the records of an archivectl command; `man/archivectl.5` is written by hand.
+| Key | Effect |
+| --- | --- |
+| `SOURCE_DIR` | What `store` archives, `restore` extracts into and `release` deletes from, relative to the file; `init` sets `./` |
+| `BORG_REPO` | The repository, a path or an `ssh://` or `user@host:path` URL: `$BORG_BACKUP_ROOT/<name>`, or what `--repo` gave |
+| `BORG_PASSCOMMAND` | The command that prints the passphrase, `pass show archivectl/<name>` as `init` writes it |
+| `BORG_RSH` | What borg runs instead of ssh; `init` keeps the one set in its environment for a repository on another host |
+| `INCLUDE+=(PATH)` | A path `store` archives, as `include` writes it; with none, the whole source |
+| `EXCLUDE+=(PATH)` | A path `store` leaves out, as `exclude` writes it |
+| `FILTER+=('HOST path=P within=Nd max=SIZE')` | The view HOST keeps; every part after the host is optional, and `path=` may come any number of times |
+| `KEEP_WITHIN` | The borg interval `prune` keeps, as `10y`, `6m` or `30d`; default `10y` |
+| `STORE_WITHIN` | A number of days: `store` then stores only the files changed within them, as `find -mtime` finds them, and does not read `.archivectlignore` |
 
-## Tests
+A path outside the source is written absolute. `store` archives such an `INCLUDE` beside the source, by its absolute
+path less the leading `/`, whole but for the `EXCLUDE` paths, since the ignore file is the source's.
 
-`make test` runs `python3 -m pytest tests`: every run gets its own `HOME`, state, backup root, Borg base directory and source tree under `$TMPDIR`, with a stub `pass` and, for remote repositories, a fake ssh. The tests check that `restore`, `release` and `delete` read back what `list` prints, that `-n` writes nothing, that `release` never deletes a file whose sha256 differs or is not in the index, the filters, the two-host name collision, that a rebuilt index equals the cached one, and that the help matches the code.
+A line that sets any other variable, or a `FILTER` word other than these, ends the run with status 3 and names the
+nearest key or word. `init` writes every value quoted for the shell (`printf %q`).
+
+`init` puts the repository under `BORG_BACKUP_ROOT`, taken from the environment, else from the file `config` in the
+config directory, else the data directory. `<name>` is the source's path with its first `/` left out and the others
+written `__`. `ARCHIVECTL_HOST` names this host in archives and filters; by default it is the short host name.
+
+| Directory | Variable | Default |
+| --- | --- | --- |
+| config | `ARCHIVECTL_CONFIG_DIR`, else `$XDG_CONFIG_HOME/archivectl` | `~/.config/archivectl` |
+| data | `ARCHIVECTL_DATA_DIR`, else `$XDG_DATA_HOME/archivectl` | `~/.local/share/archivectl` |
+| state | `ARCHIVECTL_STATE_DIR`, else `$XDG_STATE_HOME/archivectl` | `~/.local/state/archivectl` |
+| cache | `ARCHIVECTL_CACHE_DIR`, else `$XDG_CACHE_HOME/archivectl` | `~/.cache/archivectl` |
+
+| File | Holds |
+| --- | --- |
+| `<state directory>/<name>.log` | What every writing command did, readable by you only |
+| `$XDG_STATE_HOME/archivectl/<repo>.sequence` | The last archive number, `<repo>` being the repository written as `<name>` is |
+| `$XDG_STATE_HOME/archivectl/<repo>.index/<archive>.tsv` | The index entries of an archive; removing them is always safe |
+| `<cache directory>/<repo>.tsv` | The number and date of each archive, which `list archives --cached` prints and the completions offer |
+| `$PASSWORD_STORE_DIR/archivectl/<name>.gpg` | The passphrase, `~/.password-store` being the default store |
+
+Without `BORG_PASSPHRASE` or `BORG_PASSCOMMAND`, here or in `.archivectl`, a command asks for the passphrase once.
+
+## Ignore file
+
+`.archivectlignore` beside `.archivectl` lists what `store` leaves out, one pattern a line, read as `.gitignore` is
+read. A line starting with a borg pattern style, `sh:`, `fm:`, `re:`, `pp:` or `pf:`, goes to borg as it is.
+
+```sh
+# .archivectlignore
+.cache
+node_modules
+*.log
+/build/
+```
+
+Without the file, `.cache`, `tmp` and `__pycache__` are left out. `store` and `restore` leave both files out.
+
+## Exit status
+
+`0` on success, also when there was nothing to do. `1` on an error: no backup source here, a passphrase needed with
+no terminal to ask on, or a wrong one. A path or id given that names nothing is said with the nearest one, the
+others still act, and the status is `1`.
+
+`2` on a usage error, such as a misspelt command, option or kind of `list`, a missing value or id, or ids given and
+piped in together; the message names the nearest spelling. `3` when `.archivectl` lacks a variable the command
+needs, or sets one or has a `FILTER` word that `archivectl(5)` does not name.
+
+Any other status is borg's. In `store`, borg's warnings, 1 and 100 to 127, keep the archive without the files borg
+could not read, which it names, and the status is `0`.
+
+## Development
+
+```sh
+make test                             # python3 -m pytest tests, with Hypothesis
+python3 scripts/gen-docs.py           # write man/archivectl.1 and the completions
+python3 scripts/gen-docs.py --check   # print where the docs and the code disagree, and write nothing
+```
+
+Every test runs with its own `HOME`, state, backup root, Borg base directory and source tree under `$TMPDIR`, a stub
+`pass` and, for remote repositories, a fake ssh.
+
+The tests check that `restore`, `release` and `delete` read back what `list` prints, that `-n` writes nothing, that
+`release` never deletes a file whose SHA-256 differs or is not in the index, the filters, the two-host name
+collision, that a rebuilt index equals the cached one, and that the help matches the code.
+
+`gen-docs.py` writes the man page from the source and `man/archivectl.1.in`. It writes the bash, fish and zsh
+completions from the help and the `OPERANDS` table of the dispatcher, which names the values of each operand:
+directories, files, or the records of an archivectl command. `man/archivectl.5` is written by hand.
 
 ## License
 
