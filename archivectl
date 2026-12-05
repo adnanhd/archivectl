@@ -48,6 +48,19 @@ readonly CONFIG_KEYS=(BORG_REPO BORG_PASSCOMMAND BORG_RSH SOURCE_DIR INCLUDE EXC
 # the commands, each run by the module of its name
 readonly COMMAND_NAMES=(init include exclude store list restore release index status delete check export-key
                         change-passphrase)
+# The values of each command's operands, "verb|operand|values", the operand
+# as its usage writes it: dirs, files, or the command of archivectl whose
+# records give them, the first field of each; scripts/gen-docs.py writes the
+# completions from them
+OPERANDS=(
+    "init|[<path>]|dirs"
+    "include|<path>...|files"
+    "exclude|<path>...|files"
+    "list|[<path>...]|files"
+    "restore|[<path>...]|files"
+    "release|[<path>...]|files"
+    "delete|[<id>...]|list archives --cached"
+)
 
 BORG_BACKUP_ROOT="${BORG_BACKUP_ROOT:-$(default_root borg "$HOME/.borg_backups")}"
 # the passphrase this run read, for its borg calls only
@@ -216,15 +229,38 @@ last_number() {
 }
 
 # archive_entries: "number<TAB>date<TAB>name<TAB>borg id" of every numbered
-# archive, by number, the date YYYY-MM-DD HH:MM:SS of its start. A failing
-# borg list ends it with borg's status.
+# archive, by number, the date YYYY-MM-DD HH:MM:SS of its start;
+# cache_entries keeps the number and date. A failing borg list ends it with
+# borg's status.
 archive_entries() {
-    local listing
+    local listing entries=""
     listing=$(borg list --format '{barchive}{TAB}{start:%Y-%m-%d %H:%M:%S}{TAB}{id}{NL}' "$BORG_REPO") || return
-    [ -n "$listing" ] || return 0
-    LC_ALL=C awk -F '\t' -v OFS='\t' -v numbered="$NUMBERED" '
+    [ -z "$listing" ] || entries=$(LC_ALL=C awk -F '\t' -v OFS='\t' -v numbered="$NUMBERED" '
         $1 ~ numbered { print substr($1, 1, index($1, "_") - 1) + 0, $2, $1, $3 }' <<<"$listing" |
-        LC_ALL=C sort -t "$(printf '\t')" -k1,1n
+        LC_ALL=C sort -t "$(printf '\t')" -k1,1n)
+    cache_entries "$entries"
+    [ -z "$entries" ] || printf '%s\n' "$entries"
+}
+
+# cache_file: the file of the cache directory that keeps "number<TAB>date"
+# of each archive of BORG_REPO, which list archives --cached prints
+cache_file() {
+    printf '%s/%s.tsv\n' "$(tool_dir cache)" "$(safe_name "$BORG_REPO")"
+}
+
+# cache_entries ENTRIES: write the number and date of the archive entries
+# ENTRIES to the cache file when they differ from what it holds; a dry run
+# writes nothing
+cache_entries() {
+    local file text tmp
+    [ "${DRY_RUN:-false}" = false ] || return 0
+    file=$(cache_file)
+    text=$(cut -f1,2 <<<"$1")
+    [ "$(cat -- "$file" 2>/dev/null)" != "$text" ] || return 0
+    mkdir -p -- "$(dirname -- "$file")"
+    tmp=$(mktemp -- "$file.XXXXXX")
+    [ -z "$text" ] || printf '%s\n' "$text" >"$tmp"
+    mv -f -- "$tmp" "$file"
 }
 
 # next_number: NUMBER, the one after the last given and every one shown, so

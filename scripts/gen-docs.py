@@ -8,9 +8,10 @@ PROG defaults to every tool with a man/PROG.1.in in the repository.
 
 For each PROG it reads, and only reads:
 
-    PROG                   the dispatcher: its option case arms and the
-                           usage heredoc, or for a tool with no
-                           subcommands its ${1:?usage: ...} line
+    PROG                   the dispatcher: its option case arms, the
+                           usage heredoc and the values of the operands,
+                           OPERANDS, or for a tool with no subcommands its
+                           ${1:?usage: ...} line
     libexec/PROG/*.sh      one subcommand per file: its help text
                            (cmd_help "..." or a heredoc with a Usage:
                            section), its option case arms, and whether it
@@ -786,76 +787,282 @@ def zsh(tool: Tool) -> str:
     return "\n".join(out)
 
 
-def bash(tool: Tool) -> str:
-    fn = "_" + re.sub(r"\W", "_", tool.prog)
-    gl = " ".join(n for o in tool.global_opts for n in o.names)
-    out = ["# bash completion for " + tool.prog, f"# {NOTE}", "", f"{fn}() {{",
-           '    local cur=${COMP_WORDS[COMP_CWORD]}', "    COMPREPLY=()"]
-    if tool.commands:
-        out += ['    local i cmd=""', "    for ((i = 1; i < COMP_CWORD; i++)); do",
-                '        [[ ${COMP_WORDS[i]} != -* ]] && { cmd=${COMP_WORDS[i]}; break; }', "    done",
-                '    if [[ -z $cmd ]]; then',
-                f'        COMPREPLY=($(compgen -W "{" ".join(c.name for c in tool.commands)} {gl}" -- "$cur"))',
-                "        return", "    fi", '    case $cmd in']
-        for c in tool.commands:
-            ws = " ".join(n for o in comp_opts(tool, c) for n in o.names)
-            out.append(f'        {c.name}) COMPREPLY=($(compgen -W "{ws} {gl}" -- "$cur")) ;;')
-        out.append("    esac")
-    else:
-        pg = positional_glob(tool)
-        if pg:
-            out += ['    if [[ $COMP_CWORD -eq 1 ]]; then', "        local f v=()",
-                    f'        for f in "$HOME/{pg[0]}"/*{pg[1]}; do [[ -e $f ]] && v+=("$(basename "$f" {pg[1]})"); done',
-                    f'        COMPREPLY=($(compgen -W "${{v[*]}} {gl}" -- "$cur"))', "    fi"]
-        elif gl:
-            out.append(f'    [[ $COMP_CWORD -eq 1 ]] && COMPREPLY=($(compgen -W "{gl}" -- "$cur"))')
-    out += ["}", "", f"complete {'-o default ' if tool.commands else ''}-F {fn} {tool.prog}", ""]
-    return "\n".join(out)
-
-
 def fish_q(s: str) -> str:
     return "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
-def fish_opt(prog: str, o: Opt, cond: str) -> str:
-    parts = [f"complete -c {prog}"] + ([f"-n {fish_q(cond)}"] if cond else [])
-    for n in o.names:
-        parts.append(f"-l {n[2:]}" if n.startswith("--") else
-                     (f"-s {n[1:]}" if len(n) == 2 else f"-o {n[1:]}"))
-    if o.value:
-        parts.append("-r")
-    if o.desc:
-        parts.append(f"-d {fish_q(o.desc)}")
-    return " ".join(parts)
+# ---------------------------------------------------------------------------
+# what the bash and fish completions offer
+
+def bash_array(text: str, name: str) -> list[str]:
+    """The quoted items of the bash array NAME=( ... ) in TEXT, one a line."""
+    m = re.search(r"^(?:readonly )?%s=\(\n(.*?)^\)$" % name, text, re.M | re.S)
+    if not m:
+        return []
+    return [shlex.split(ln)[0] for ln in m.group(1).split("\n") if ln.strip() and not ln.strip().startswith("#")]
 
 
-def takes_path(tool: Tool, c: Command) -> bool:
-    """Whether C's usage line names a <path>, <dir> or <file> of its own,
-    not as the value of an option (an alias's from its target)."""
-    source = next((t for t in tool.commands if c.alias and t.name == c.alias[0]), c)
-    usage = source.overview[0] if source.overview else ""
-    return bool(re.search(r"<(?:path|dir|file)", re.sub(r"%s\s+<[^>]*>" % OPT, "", usage)))
+@dataclass
+class CompOpt:
+    names: list[str]
+    metavar: str                 # what the option takes, "" for nothing
+    desc: str
+
+
+@dataclass
+class CompCommand:
+    name: str
+    desc: str
+    options: list[CompOpt]       # before a kind, or with none
+    kinds: dict[str, list[CompOpt]] = field(default_factory=dict)   # nested words and the options after each
+    slots: list[tuple[bool, str]] = field(default_factory=list)     # per operand: whether it repeats, its values
+
+
+def usage_options(synopsis: str, known: list[CompOpt], described: dict[tuple[str, str], str]) -> list[CompOpt]:
+    """The options a synopsis names, `[--older N]', with the spellings KNOWN gives each and the
+    description the help gives its name and metavar."""
+    out: list[CompOpt] = []
+    for name, metavar in re.findall(r"(?<![\w<-])(%s)(?:[ =]([A-Z<][^\s\]|]*))?" % OPT, synopsis):
+        spelled = next((o for o in known if name in o.names), CompOpt([name], metavar, ""))
+        if not any(name in o.names for o in out):
+            out.append(CompOpt(spelled.names, metavar, described.get((name, metavar), spelled.desc)))
+    return out
+
+
+class Completion:
+    """The commands, options and operands the completions offer: the commands
+    and options of the help and the code; a command's kinds, the words its
+    Usage lines put after it, each with the options its lines name; and the
+    operands the dispatcher's OPERANDS ("verb|operand|values") name, whose
+    values are dirs, files, or the first fields of the records a command of
+    the tool prints."""
+
+    def __init__(self, tool: Tool) -> None:
+        self.prog = tool.prog
+        self.globals = [CompOpt(o.names, o.metavar if o.value else "", o.desc) for o in tool.global_opts]
+        self.aliases = {c.name: c.alias[0] for c in tool.commands if c.alias and not c.alias[1]}
+        self.commands: dict[str, CompCommand] = {}
+        for c in tool.commands:
+            if c.alias:
+                continue
+            known = [CompOpt(o.names, o.metavar if o.value else "", o.desc) for o in comp_opts(tool, c)]
+            command = self.commands[c.name] = CompCommand(c.name, c.summary, known)
+            helped = [o for o in known if "--help" in o.names]
+            described = {(n, o.metavar): o.desc for o in self.help_entries(c) for n in o.names}
+            base: list[CompOpt] = []
+            for line in self.usage(tool.prog, c):
+                words = line.split()
+                if len(words) > 2 and re.fullmatch(r"[a-z][a-z-]*", words[2]):
+                    opts = command.kinds.setdefault(words[2], [])
+                    opts += [o for o in usage_options(" ".join(words[3:]), known, described)
+                             if not any(set(o.names) & set(p.names) for p in opts)]
+                else:
+                    base += usage_options(" ".join(words[2:]), known, described)
+            if command.kinds:
+                command.options = base + helped
+                for opts in command.kinds.values():
+                    opts += helped
+        for row in bash_array(tool.main, "OPERANDS"):
+            verb, operand, values = row.split("|")
+            self.commands[verb].slots.append((operand.rstrip("]").endswith("..."), values))
+
+    @staticmethod
+    def usage(prog: str, c: Command) -> list[str]:
+        """The lines of C's Usage section that begin with PROG and C."""
+        return [ln.strip() for head, lines in sections(c.help or "")[1] if head.lower() == "usage"
+                for ln in lines if ln.split()[:2] == [prog, c.name]]
+
+    @staticmethod
+    def help_entries(c: Command) -> list[Opt]:
+        """The options of C's Options section, one per entry, an option two entries describe twice."""
+        return [o for head, lines in sections(c.help or "")[1] if head.lower().startswith("option")
+                for e in entries(lines) for o in entry_opts(e)]
+
+    def names(self) -> list[str]:
+        """Every command and alias."""
+        return [*self.commands, *self.aliases]
+
+    def command(self, name: str) -> CompCommand:
+        return self.commands[self.aliases.get(name, name)]
+
+    def pattern(self, name: str) -> str:
+        """A case pattern for command NAME and its aliases."""
+        return "|".join([name] + [alias for alias, target in self.aliases.items() if target == name])
+
+    def valued(self, dirs: bool = False) -> list[str]:
+        """Every option name that takes a value, or only a directory."""
+        opts = self.globals + [o for c in self.commands.values() for o in c.options + sum(c.kinds.values(), [])]
+        return sorted({n for o in opts if o.metavar and (not dirs or "dir" in o.metavar.lower()) for n in o.names})
+
+
+def operand_mismatches(tool: Tool) -> list[str]:
+    """Each OPERANDS row whose command does not exist, whose usage does not
+    name its operand, or whose values come from no command of the tool."""
+    out = []
+    commands = {c.name: c for c in tool.commands}
+    for row in bash_array(tool.main, "OPERANDS"):
+        verb, operand, values = row.split("|")
+        if verb not in commands:
+            out.append(f"OPERANDS: {verb} is no command")
+        elif not any(operand in line.split() for line in Completion.usage(tool.prog, commands[verb])):
+            out.append(f"OPERANDS: {verb}: its usage does not name {operand}")
+        elif values not in ("dirs", "files") and values.split()[0] not in commands:
+            out.append(f"OPERANDS: {verb}: {values} is no command")
+    return out
+
+
+def bash(tool: Tool) -> str:
+    t = Completion(tool)
+    fn = "_" + re.sub(r"\W", "_", t.prog)
+    dirs, valued = t.valued(dirs=True), t.valued()
+    others = [n for n in valued if n not in dirs]
+
+    def words(opts: list[CompOpt]) -> str:
+        return " ".join(n for o in opts for n in o.names)
+
+    out = [f"# bash completion for {t.prog}", f"# {NOTE}", "",
+           "# Add to COMPREPLY what begins with cur: the directories, the files, the words given, or the first",
+           f"# fields of the records {t.prog} ARGS prints in the -C directory of the command line",
+           f"{fn}_dirs() {{",
+           '    mapfile -t -O "${#COMPREPLY[@]}" COMPREPLY < <(compgen -d -- "$cur")',
+           "    compopt -o filenames 2>/dev/null",
+           "}",
+           f"{fn}_files() {{",
+           '    mapfile -t -O "${#COMPREPLY[@]}" COMPREPLY < <(compgen -f -- "$cur")',
+           "    compopt -o filenames 2>/dev/null",
+           "}",
+           f"{fn}_words() {{",
+           '    mapfile -t -O "${#COMPREPLY[@]}" COMPREPLY < <(compgen -W "$*" -- "$cur")',
+           "}",
+           f"{fn}_records() {{",
+           '    mapfile -t -O "${#COMPREPLY[@]}" COMPREPLY < <(compgen -W "$('
+           f'{t.prog} -C "$dir" "$@" </dev/null 2>/dev/null | cut -f1)" -- "$cur")',
+           "}", "",
+           f"{fn}() {{",
+           '    local line=${COMP_LINE:0:COMP_POINT} cur previous word cmd="" value="" dir=. n',
+           "    local -a words operands=()",
+           "    COMPREPLY=()",
+           '    read -ra words <<<"$line"',
+           '    [[ $line == *[[:space:]] || ${#words[@]} -eq 1 ]] && words+=("")',
+           "    cur=${words[-1]}",
+           "    previous=${words[-2]}",
+           "    # the -C directory, the command, then its operands before cur; option values left out",
+           '    for word in "${words[@]:1:${#words[@]}-2}"; do',
+           '        if [ -n "$value" ]; then',
+           '            [ "$value" != -C ] || dir=${word/#\\~/$HOME}',
+           '            value=""',
+           f'        elif [[ " {" ".join(valued)} " == *" $word "* ]]; then',
+           "            value=$word",
+           "        elif [[ $word != -* ]]; then",
+           '            if [ -z "$cmd" ]; then cmd=$word; else operands+=("$word"); fi',
+           "        fi",
+           "    done",
+           "    n=${#operands[@]}",
+           "    case $previous in"]
+    out += [f"        {'|'.join(dirs)}) {fn}_dirs; return ;;"] if dirs else []
+    out += [f"        {'|'.join(others)}) return ;;"] if others else []
+    out += ["    esac",
+            '    if [ -z "$cmd" ]; then',
+            f"        {fn}_words {' '.join(t.names())} {words(t.globals)}",
+            "        return",
+            "    fi",
+            "    if [[ $cur == -* ]]; then",
+            "        case $cmd in"]
+    for name, c in t.commands.items():
+        if c.kinds:
+            arms = " ".join(f"{kind}) {fn}_words {words(opts)} ;;" for kind, opts in c.kinds.items())
+            out.append(f"            {t.pattern(name)}) case ${{operands[0]:-}} in {arms} "
+                       f"*) {fn}_words {words(c.options)} ;; esac ;;")
+        else:
+            out.append(f"            {t.pattern(name)}) {fn}_words {words(c.options)} ;;")
+    out += ["        esac", "        return", "    fi", "    case $cmd in"]
+    for name, c in t.commands.items():
+        kinds = " ".join(c.kinds)
+        actions = [f"((n == 0)) && {fn}_words {kinds}"] if c.kinds else []
+        for i, (repeats, values) in enumerate(c.slots):
+            action = {"dirs": f"{fn}_dirs", "files": f"{fn}_files"}.get(values, f"{fn}_records {values}")
+            test = f"((n {'>=' if repeats else '=='} {i}))"
+            if c.kinds:
+                test += f' && [[ " {kinds} " != *" ${{operands[0]:-}} "* ]]'
+            actions.append(f"{test} && {action}")
+        if actions:
+            out.append(f"        {t.pattern(name)}) {'; '.join(actions)} ;;")
+    out += ["    esac", "    return 0", "}", "", f"complete -F {fn} {t.prog}", ""]
+    return "\n".join(out)
 
 
 def fish(tool: Tool) -> str:
-    out = [f"# fish completion for {tool.prog}", f"# {NOTE}", ""]
-    if tool.commands:
-        names = " ".join(c.name for c in tool.commands)
-        out.append(f"complete -c {tool.prog} -f")
-        out += [f"complete -c {tool.prog} -n {fish_q('not __fish_seen_subcommand_from ' + names)} "
-                f"-a {c.name} -d {fish_q(c.summary)}" for c in tool.commands]
-        out += [fish_opt(tool.prog, o, "") for o in tool.global_opts]
-        for c in tool.commands:
-            out += [fish_opt(tool.prog, o, f"__fish_seen_subcommand_from {c.name}")
-                    for o in comp_opts(tool, c)]
-        out += [f"complete -c {tool.prog} -n {fish_q('__fish_seen_subcommand_from ' + c.name)} -F"
-                for c in tool.commands if takes_path(tool, c)]
-    else:
-        pg = positional_glob(tool)
-        out += [fish_opt(tool.prog, o, "") for o in tool.global_opts]
-        if pg:
-            out.append(f"complete -c {tool.prog} -f -n {fish_q('__fish_is_nth_token 1')} -a "
-                       f"{fish_q(f'(for f in ~/{pg[0]}/*{pg[1]}; basename $f {pg[1]}; end)')}")
+    t = Completion(tool)
+    fn = "__" + re.sub(r"\W", "_", t.prog)
+    before = "not __fish_seen_subcommand_from " + " ".join(t.names())
+
+    def opt_line(o: CompOpt, cond: str) -> str:
+        parts = [f"complete -c {t.prog} -n {fish_q(cond)}"]
+        parts += [f"-l {n[2:]}" if n.startswith("--") else f"-s {n[1:]}" if len(n) == 2 else f"-o {n[1:]}"
+                  for n in o.names]
+        if "dir" in o.metavar.lower():
+            parts.append("-x -a '(__fish_complete_directories (commandline -ct))'")
+        elif o.metavar:
+            parts.append("-x")
+        return " ".join(parts + ([f"-d {fish_q(o.desc)}"] if o.desc else []))
+
+    out = [f"# fish completion for {t.prog}", f"# {NOTE}", "",
+           "# The words before the cursor that are no option and no option's value: the command, then its operands",
+           f"function {fn}_words",
+           "    set -l skip 0",
+           "    for word in (commandline -opc)[2..]",
+           "        if test $skip = 1",
+           "            set skip 0",
+           f"        else if contains -- $word {' '.join(t.valued())}",
+           "            set skip 1",
+           "        else if not string match -q -- '-*' $word",
+           "            echo $word",
+           "        end",
+           "    end",
+           "end", "",
+           "# Whether the command is $argv[1] with $argv[2] operands before the cursor, or more with a third argument",
+           f"function {fn}_at",
+           f"    set -l words ({fn}_words)",
+           '    test "$words[1]" = "$argv[1]"; or return 1',
+           "    set -l n (math (count $words) - 1)",
+           "    set -q argv[3]; and test $n -ge $argv[2]; or test $n -eq $argv[2]",
+           "end", "",
+           "# Whether the first operand is one of $argv",
+           f"function {fn}_first",
+           f"    set -l words ({fn}_words)",
+           "    set -q words[2]; and contains -- $words[2] $argv",
+           "end", "",
+           f"# The first two fields of the records {t.prog} ARGS prints, run in the -C directory of the command line",
+           f"function {fn}_records",
+           "    set -l dir .",
+           "    set -l tokens (commandline -opc)",
+           "    for i in (seq 2 (math (count $tokens) - 1))",
+           "        test \"$tokens[$i]\" = -C; and set dir (string replace -r '^~' -- $HOME $tokens[(math $i + 1)])",
+           "    end",
+           f"    command {t.prog} -C $dir $argv </dev/null 2>/dev/null | cut -f1,2",
+           "end", "",
+           f"complete -c {t.prog} -f"]
+    out += [f"complete -c {t.prog} -n {fish_q(before)} -a {name} -d {fish_q(c.desc)}" for name, c in t.commands.items()]
+    out += [f"complete -c {t.prog} -n {fish_q(before)} -a {alias} -d {fish_q('Same as ' + target)}"
+            for alias, target in t.aliases.items()]
+    out += [opt_line(o, before) for o in t.globals]
+    for name in t.names():
+        c = t.command(name)
+        kinds = " ".join(c.kinds)
+        if c.kinds:
+            out += [opt_line(o, f"{fn}_at {name} 0 more; and not {fn}_first {kinds}") for o in c.options]
+            for kind, opts in c.kinds.items():
+                out += [opt_line(o, f"{fn}_at {name} 1 more; and {fn}_first {kind}") for o in opts]
+            out += [f"complete -c {t.prog} -n {fish_q(f'{fn}_at {name} 0')} -a {kind}" for kind in c.kinds]
+        else:
+            out += [opt_line(o, f"{fn}_at {name} 0 more") for o in c.options]
+        for i, (repeats, values) in enumerate(c.slots):
+            cond = f"{fn}_at {name} {i}" + (" more" if repeats else "") + (f"; and not {fn}_first {kinds}" if kinds else "")
+            if values == "files":
+                out.append(f"complete -c {t.prog} -n {fish_q(cond)} -F")
+            else:
+                source = "__fish_complete_directories (commandline -ct)" if values == "dirs" else f"{fn}_records {values}"
+                out.append(f"complete -c {t.prog} -n {fish_q(cond)} -a {fish_q(f'({source})')}")
     return "\n".join(out) + "\n"
 
 
@@ -951,7 +1158,7 @@ def offered_fish(text: str, prog: str) -> tuple[set[str], dict[str, set[str]], s
 
 
 def mismatches(tool: Tool) -> list[str]:
-    out: list[str] = []
+    out: list[str] = operand_mismatches(tool)
     subs = {c.name for c in tool.commands}
     globals_ = {n for o in tool.global_opts for n in o.names}
     # help text against the code

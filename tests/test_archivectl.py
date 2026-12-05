@@ -129,6 +129,7 @@ TYPOS = [
     (["restore", "--dry-rn"], "restore: unknown option '--dry-rn'; did you mean --dry-run?"),
     (["release", "--hots", "x"], "release: unknown option '--hots'; did you mean --host?"),
     (["list", "archives", "--olde", "3"], "list: unknown argument '--olde'; did you mean --older?"),
+    (["list", "archives", "--cahced"], "list: unknown argument '--cahced'; did you mean --cached?"),
 ]
 
 
@@ -501,6 +502,79 @@ def completion_sandbox(box: Sandbox) -> list[str]:
     return box.run_ok("list", "archives").stdout.splitlines()
 
 
+def test_bash_completes_the_cached_archive_numbers_the_kinds_directories_and_files(sandbox: Sandbox) -> None:
+    numbers = sorted(record.split("\t")[0] for record in completion_sandbox(sandbox))
+    directories = ["fresh", "inner", "plain"]
+    files = [".archivectl", "a.txt", *directories]
+    cases = {"delete ": numbers, "delete -n 1 ": numbers, "init ": directories, "init fresh ": [],
+             "initialise ": directories, "-C ": directories, "restore --to ": directories, "include pl": ["plain"],
+             "list ": ["archives", "config", "entries", *files], "list a.txt ": files, "list archives ": [],
+             "list config ": [], "list --": ["--help", "--host", "--max", "--older", "--within"],
+             "list archives --c": ["--cached"], "lis": ["list"], "--v": ["--version"], "status ": [], "store ": [],
+             "restore --host ": [], "init --repo ": [], "list archives --older ": [],
+             f"-C {sandbox.root} delete ": [], f"-C {sandbox.source}/plain delete ": numbers}
+    for line, offered in cases.items():
+        assert bash_completion(sandbox, f"{TOOL.name} {line}") == sorted(offered), line
+
+
+def test_fish_completes_the_cached_archive_numbers_with_dates_the_kinds_directories_and_files(
+        sandbox: Sandbox) -> None:
+    dated = sorted("\t".join(record.split("\t")[:2]) for record in completion_sandbox(sandbox))
+    directories = ["fresh/\tDirectory", "inner/\tDirectory", "plain/\tDirectory"]
+    files = ["a.txt", "fresh/", "inner/", "plain/"]
+    cases = {"delete ": dated, "delete -n 1 ": dated, "init ": directories, "init fresh ": [],
+             "-C ": directories, "restore --to ": directories, "include pl": ["plain/"],
+             "list ": sorted(["archives", "config", "entries", *files]), "list archives ": [], "list config ": [],
+             "list archives --c": ["--cached\tOnly number and date, read from the cache."],
+             "lis": ["list\tprint each file of the logical archive"], "status ": [], "store ": [],
+             "restore --host ": [], f"-C {sandbox.root} delete ": [], f"-C {sandbox.source}/plain delete ": dated}
+    for line, offered in cases.items():
+        assert fish_completion(sandbox, f"{TOOL.name} {line}") == offered, line
+
+
+def completion_time(box: Sandbox, shell: str, line: str) -> float:
+    """Seconds the completion of LINE takes, timed inside the shell around the completion call alone: the
+    best of three runs after one untimed run that warms the caches."""
+    if shell == "fish":
+        argv = ["fish", "--no-config", "-c", f"source {ROOT}/completions/fish/{TOOL.name}.fish; set t0 (date +%s%N); "
+                f"complete -C {shlex.quote(line)} >/dev/null; set t1 (date +%s%N); echo $t0 $t1"]
+    else:
+        argv = ["bash", "-c", f"source {ROOT}/completions/bash/{TOOL.name}.bash; COMP_LINE=$1; COMP_POINT=${{#1}}; "
+                f"t0=$(date +%s%N); _{TOOL.name}; t1=$(date +%s%N); echo $t0 $t1", "bash", line]
+    times = []
+    for _ in range(4):
+        stamps = subprocess.run(argv, cwd=box.source, env=box.env, stdin=subprocess.DEVNULL, capture_output=True,
+                                text=True, check=True).stdout.split()
+        times.append((int(stamps[-1]) - int(stamps[-2])) / 1e9)
+    return min(times[1:])
+
+
+def test_list_archives_cached_prints_the_cache_runs_no_borg_and_the_completions_answer_in_a_second(
+        sandbox: Sandbox) -> None:
+    records = completion_sandbox(sandbox)
+    cached = "".join("\t".join(record.split("\t")[:2]) + "\n" for record in records)
+    assert sandbox.run_ok("list", "archives", "--cached").stdout == cached
+    shells = ["bash"] + (["fish"] if shutil.which("fish") else [])
+    for shell in shells:
+        for line in (f"{TOOL.name} delete ", f"{TOOL.name} list "):
+            assert completion_time(sandbox, shell, line) < 1, (shell, line)
+    result = sandbox.run("list", "archives", "--cached", "--last", "1")
+    assert (result.returncode, result.stdout) == (2, "") and "takes no other argument" in result.stderr
+    repository = sandbox.repository()
+    away = repository.with_name(repository.name + ".away")
+    repository.rename(away)
+    assert sandbox.run_ok("list", "archives", "--cached").stdout == cached
+    assert sandbox.run("list", "archives").returncode != 0
+    away.rename(repository)
+    sandbox.env["BORG_PASSPHRASE"] = "throwaway"
+    sandbox.run_ok("delete", records[0].split("\t")[0])
+    assert sandbox.run_ok("list", "archives", "--cached").stdout == cached.split("\n", 1)[1]
+    for path in (sandbox.home / ".cache" / TOOL.name).glob("*.tsv"):
+        path.unlink()
+    assert sandbox.run_ok("list", "archives", "--cached").stdout == ""
+    assert bash_completion(sandbox, f"{TOOL.name} delete ") == []
+
+
 def help_phrases() -> dict[str, str]:
     """Each command of the top-level help and the phrase after it."""
     lines = subprocess.run([str(TOOL), "--help"], capture_output=True, text=True, check=True).stdout.splitlines()
@@ -699,7 +773,7 @@ def test_storage_goes_under_the_configured_root_else_the_data_directory(sandbox:
     assert says.format(sandbox.root / "env") in sandbox.run_ok("init", "-n").stderr
 
 
-KINDS = ("config", "data", "state")
+KINDS = ("config", "data", "state", "cache")
 
 
 def test_list_config_prints_each_directory_and_its_source(sandbox: Sandbox) -> None:
@@ -712,7 +786,8 @@ def test_list_config_prints_each_directory_and_its_source(sandbox: Sandbox) -> N
     assert sandbox.run_ok("list", "config").stdout == (
         f"config\t{sandbox.home}/.config/archivectl\tdefault\n"
         f"data\t{sandbox.root}/d\tenv\n"
-        f"state\t{sandbox.home}/.local/state/archivectl\tdefault\n")
+        f"state\t{sandbox.home}/.local/state/archivectl\tdefault\n"
+        f"cache\t{sandbox.home}/.cache/archivectl\tdefault\n")
 
 
 @pytest.mark.xfail(strict=True, reason="sequence_file in archivectl and index_dir in libexec/logical.sh read "

@@ -129,6 +129,8 @@ Keep <text> in the archive's comment, after host=<host>.
 .SS "archivectl list [\-\-host <h>] [\-\-within <days>d] [\-\-older <days>d] [\-\-max <size>] [<path>...]"
 \fBarchivectl list archives [\-\-human\-readable] [\-\-older N] [\-\-newer N] [\-\-first N] [\-\-last N] [\-\-except\-last N]\fR
 .br
+\fBarchivectl list archives \-\-cached\fR
+.br
 \fBarchivectl list entries\fR
 .br
 \fBarchivectl list config\fR
@@ -142,11 +144,13 @@ path, host, archive, mtime, size, sha256, and yes when the file here has
 that content, else no. Content one host has twice is shown once. With no
 filter, the FILTER lines of this host select, or else every file.
 archives prints one record per archive, oldest first: number, date,
-size, files, the size deleting it frees, and its comment. entries
-prints the index: path, archive, host, mtime, size, sha256. config
-prints one record per directory archivectl keeps: config, data (the
-default backup root) and state (logs, archive numbers, the index), its
-path, and env, xdg or default for where the path came from.
+size, files, the size deleting it frees, and its comment; with \-\-cached
+only number and date, from the cache, running no borg. entries prints
+the index: path, archive, host, mtime, size, sha256. config prints one
+record per directory archivectl keeps: config, data (the default backup
+root), state (logs, archive numbers, the index) and cache (what list
+archives \-\-cached prints), its path, and env, xdg or default for where
+the path came from.
 .fi
 .RE
 .PD 0
@@ -180,6 +184,9 @@ Then only the newest N.
 .TP 18n
 \fB\-\-except\-last\fR N
 Then all but the newest N.
+.TP 18n
+\fB\-\-cached\fR
+Only number and date, read from the cache.
 .PD
 .SS "archivectl restore [\-n] [\-\-to <dir>] [\-\-host <h>] [\-\-within <days>d] [\-\-older <days>d] [\-\-max <size>] [<path>...]"
 .PP
@@ -374,6 +381,11 @@ number in the repository, <repo> written as <name> is.
 .TP
 .I $XDG_STATE_HOME/archivectl/<repo>.index/<archive>.tsv
 The index entries of an archive; removing them is always safe.
+.TP
+.I $XDG_CACHE_HOME/archivectl/<repo>.tsv
+The number and date of each archive, which
+.B list archives \-\-cached
+prints and the completions offer.
 .TP
 .I $PASSWORD_STORE_DIR/archivectl/<name>.gpg
 The passphrase of a repository, as

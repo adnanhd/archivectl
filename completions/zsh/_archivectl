@@ -53,6 +53,7 @@ _archivectl() {
             '(-h --help)'{-h,--help}'[print this help]' \
             '*: :_files' ;;
         (list) _arguments \
+            '--cached[Only number and date, read from the cache.]' \
             '(-h --help)'{-h,--help}'[print this help]' \
             '--human-readable[Sizes in K, M, G, T instead of bytes.]' \
             '--older[Only the files unchanged in the last <days> days.]:<days>d:' \

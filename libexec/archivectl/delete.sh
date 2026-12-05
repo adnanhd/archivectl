@@ -45,5 +45,7 @@ run() {
     for i in "${NUMBERS[@]}"; do
         say "deleted archive $i"
     done
+    # the cache of the completions loses the deleted archives
+    archive_entries >/dev/null
     return "$status"
 }

@@ -5,6 +5,7 @@ show_help() {
 Usage:
   archivectl list [--host <h>] [--within <days>d] [--older <days>d] [--max <size>] [<path>...]
   archivectl list archives [--human-readable] [--older N] [--newer N] [--first N] [--last N] [--except-last N]
+  archivectl list archives --cached
   archivectl list entries
   archivectl list config
 
@@ -13,11 +14,13 @@ path, host, archive, mtime, size, sha256, and yes when the file here has
 that content, else no. Content one host has twice is shown once. With no
 filter, the FILTER lines of this host select, or else every file.
 archives prints one record per archive, oldest first: number, date,
-size, files, the size deleting it frees, and its comment. entries
-prints the index: path, archive, host, mtime, size, sha256. config
-prints one record per directory archivectl keeps: config, data (the
-default backup root) and state (logs, archive numbers, the index), its
-path, and env, xdg or default for where the path came from.
+size, files, the size deleting it frees, and its comment; with --cached
+only number and date, from the cache, running no borg. entries prints
+the index: path, archive, host, mtime, size, sha256. config prints one
+record per directory archivectl keeps: config, data (the default backup
+root), state (logs, archive numbers, the index) and cache (what list
+archives --cached prints), its path, and env, xdg or default for where
+the path came from.
 
 Options:
   --host <h>        Only the files host <h> stored.
@@ -30,16 +33,29 @@ Options:
   --first N  Then only the oldest N.
   --last N   Then only the newest N.
   --except-last N  Then all but the newest N.
+  --cached   Only number and date, read from the cache.
 HELP
     exit 0
 }
 
 run() {
-    local cwd entries kind status=0
+    local cwd entries kind arg status=0
     cwd=$(pwd)
     case "${1:-}" in
         archives)
             shift
+            for arg in "$@"; do
+                case "$arg" in
+                    --cached) [ $# -eq 1 ] || die "list archives --cached takes no other argument." $EXIT_INVALID_ARGS ;;
+                esac
+            done
+            if [ "${1:-}" = --cached ]; then
+                enter_repo BORG_REPO
+                # the cache only: no borg runs and no passphrase is asked for
+                [ ! -f "$(cache_file)" ] || cat -- "$(cache_file)"
+                return
+            fi
+            LIST_WORDS=(--cached)
             parse_select_options "$@"
             enter_repository BORG_REPO
             archive_entries | select_records | HUMAN="$HUMAN" with_sizes
@@ -58,6 +74,7 @@ run() {
             tool_dir config record
             tool_dir data record
             tool_dir state record
+            tool_dir cache record
             return
             ;;
     esac

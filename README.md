@@ -24,6 +24,7 @@ exclude [-n] <path>...
 store [-n] [--stats]
 list [--host <h>] [--within <days>d] [--max <size>] [<path>...]
 list archives [--human-readable] [--older N] [--newer N] [--first N] [--last N]
+list archives --cached
 list entries
 restore [-n] [--to <dir>] [--host <h>] [--within <days>d] [--max <size>] [<path>...]
 release [-n] [--host <h>] [--within <days>d] [--max <size>] [<path>...]
@@ -35,7 +36,7 @@ export-key [--paper]
 change-passphrase [-n]
 ```
 
-`store` runs borg inside the source, so every host stores the same relative paths, and puts `host=<host>` in the archive's comment (`ARCHIVECTL_HOST`, else the short host name). The index (path, archive, host, mtime, size, sha256 of every file of every archive) comes from `borg list --json-lines`, is cached per archive in `~/.local/state/archivectl/<repository>.index/` and is built again by `index`. `list` prints the newest entry of each path for each host with a last field yes or no for whether the file here has that content; `restore` extracts those, a path two hosts stored with different content written as `<name>` and `<name>.<host>`; `release` deletes a local file only when its sha256 equals an index entry. Both read the paths `list` prints on stdin. `list archives` and `delete` work on archives, named `N_YYYY-MM-DD_HHMMSS`. `initialise` is an alias of `init`; `create` stays as a hidden alias of `store` while schlenk runs it. `-n` reports and writes nothing. `-V` prints the version: the newest `v` tag, the commit, `-dirty` for a changed tree, and the commit's date, which `make install` writes into the installed copy. A misspelt command, option or kind of `list` ends the run with status 2 and names the nearest spelling. A path or id given that names nothing is said with the nearest one, the others still act, and the status is 1.
+`store` runs borg inside the source, so every host stores the same relative paths, and puts `host=<host>` in the archive's comment (`ARCHIVECTL_HOST`, else the short host name). The index (path, archive, host, mtime, size, sha256 of every file of every archive) comes from `borg list --json-lines`, is cached per archive in `~/.local/state/archivectl/<repository>.index/` and is built again by `index`. `list` prints the newest entry of each path for each host with a last field yes or no for whether the file here has that content; `restore` extracts those, a path two hosts stored with different content written as `<name>` and `<name>.<host>`; `release` deletes a local file only when its sha256 equals an index entry. Both read the paths `list` prints on stdin. `list archives` and `delete` work on archives, named `N_YYYY-MM-DD_HHMMSS`; `list archives --cached` prints the number and date of each from a cache in `~/.cache/archivectl/` that every command listing the archives keeps, running no borg, and the completions offer those numbers to `delete`. `initialise` is an alias of `init`; `create` stays as a hidden alias of `store` while schlenk runs it. `-n` reports and writes nothing. `-V` prints the version: the newest `v` tag, the commit, `-dirty` for a changed tree, and the commit's date, which `make install` writes into the installed copy. A misspelt command, option or kind of `list` ends the run with status 2 and names the nearest spelling. A path or id given that names nothing is said with the nearest one, the others still act, and the status is 1.
 
 ## Configuration
 
@@ -53,7 +54,7 @@ archivectl list archives --older 90 | archivectl delete -n
 BORG_RSH='ssh -i ~/.ssh/borgbase_ed25519' archivectl init --repo ssh://xxxx@xxxx.repo.borgbase.com/./repo
 ```
 
-`archivectl --help` fits one screen, `archivectl <command> --help` covers one command, and `man archivectl` and `man 5 archivectl` cover the rest. `scripts/gen-docs.py` writes `man/archivectl.1` from the source and `man/archivectl.1.in`; and the completions; `man/archivectl.5` is written by hand.
+`archivectl --help` fits one screen, `archivectl <command> --help` covers one command, and `man archivectl` and `man 5 archivectl` cover the rest. `scripts/gen-docs.py` writes `man/archivectl.1` from the source and `man/archivectl.1.in`, and the bash, fish and zsh completions from the help and the `OPERANDS` table of the dispatcher, which names the values of each operand: directories, files, or the records of an archivectl command; `man/archivectl.5` is written by hand.
 
 ## Tests
 

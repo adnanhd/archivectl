@@ -166,6 +166,11 @@ number in the repository, <repo> written as <name> is.
 .I $XDG_STATE_HOME/archivectl/<repo>.index/<archive>.tsv
 The index entries of an archive; removing them is always safe.
 .TP
+.I $XDG_CACHE_HOME/archivectl/<repo>.tsv
+The number and date of each archive, which
+.B list archives \-\-cached
+prints and the completions offer.
+.TP
 .I $PASSWORD_STORE_DIR/archivectl/<name>.gpg
 The passphrase of a repository, as
 .B pass show archivectl/<name>
