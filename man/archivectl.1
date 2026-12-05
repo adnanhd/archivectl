@@ -314,13 +314,9 @@ borg could not read, which it names, and the status is 0.
 .B BORG_BACKUP_ROOT
 Where
 .B init
-puts repositories, here or on another host; default
-.IR /data/backup/borg ,
-or
-.I ~/.borg_backups
-when
-.I /data
-is not mounted.
+puts repositories, here or on another host; default that of
+.IR "<config dir>/config" ,
+else the data dir.
 .TP
 .BR BORG_PASSPHRASE ", " BORG_PASSCOMMAND
 The passphrase, or a command that prints it; without either, here or in
