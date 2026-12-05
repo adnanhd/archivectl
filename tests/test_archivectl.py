@@ -186,19 +186,15 @@ def test_delete_says_an_unknown_name_and_deletes_the_others(sandbox: Sandbox, ba
     assert record_names(sandbox.run_ok("list", "archives").stdout) == rest and rest
 
 
-def archive_names(box: Sandbox) -> list[str]:
-    return subprocess.run(["borg", "list", "--short", str(box.repository())], env=box.env, capture_output=True,
-                          text=True, check=True).stdout.split()
-
-
 def test_a_missing_number_names_the_nearest_and_a_missing_name_the_closest(sandbox: Sandbox) -> None:
     sandbox.initialise()
+    fixed_date(sandbox)
     numbers = [record_names(sandbox.run_ok("store").stdout)[0] for _ in range(2)]
-    name = sorted(archive_names(sandbox), key=lambda archive: int(archive.split("_")[0]))[1]
-    typo = name[:-1] + ("1" if name.endswith("0") else "0")
+    # the misspelt name is one edit from the second archive's name and two from the first's
     for args, says in [(["delete", "-n", "99"], f"no such archive: 99; did you mean {numbers[1]}?"),
                        (["delete", "-n", "0"], f"no such archive: 0; did you mean {numbers[0]}?"),
-                       (["delete", "-n", typo], f"no such archive: {typo}; did you mean {name}?")]:
+                       (["delete", "-n", "2_2030-01-01_000001"],
+                        "no such archive: 2_2030-01-01_000001; did you mean 2_2030-01-01_000000?")]:
         result = sandbox.run(*args)
         assert (result.returncode, result.stdout, result.stderr) == (1, "", f"{TOOL.name}: {says}\n"), args
 
@@ -279,10 +275,15 @@ def shim(box: Sandbox, name: str, script: str) -> None:
     box.env["PATH"] = f"{directory}:{box.env['PATH']}"
 
 
+def fixed_date(box: Sandbox) -> None:
+    """date gives 2030-01-01_000000 for the time in an archive's name, the real date otherwise."""
+    shim(box, "date", f'case "$1" in +%Y-%m-%d_%H%M%S) echo 2030-01-01_000000 ;; '
+                      f'*) exec {shutil.which("date")} "$@" ;; esac\n')
+
+
 def test_creates_in_the_same_second_get_the_next_numbers(sandbox: Sandbox) -> None:
     sandbox.initialise()
-    shim(sandbox, "date", f'case "$1" in +%Y-%m-%d_%H%M%S) echo 2030-01-01_000000 ;; '
-                          f'*) exec {shutil.which("date")} "$@" ;; esac\n')
+    fixed_date(sandbox)
     created = [record_names(sandbox.run_ok("store").stdout)[0] for _ in range(2)]
     assert created == ["1", "2"] and record_names(sandbox.run_ok("list", "archives").stdout) == created
     assert archive_names(sandbox) == ["1_2030-01-01_000000", "2_2030-01-01_000000"]
