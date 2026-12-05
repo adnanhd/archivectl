@@ -44,10 +44,10 @@ source "$OWN_LIB_DIR/logical.sh"
 # the manifest lines of .archivectl, empty unless it sets them
 INCLUDE=() EXCLUDE=() FILTER=()
 # every key a .archivectl may set; require_config refuses any other
-readonly CONFIG_KEYS=(BORG_REPO BORG_PASSCOMMAND BORG_RSH SOURCE_DIR INCLUDE EXCLUDE FILTER)
+readonly CONFIG_KEYS=(BORG_REPO BORG_PASSCOMMAND BORG_RSH SOURCE_DIR INCLUDE EXCLUDE FILTER KEEP_WITHIN STORE_WITHIN)
 # the commands, each run by the module of its name
-readonly COMMAND_NAMES=(init include exclude store list restore release index status delete check export-key
-                        change-passphrase)
+readonly COMMAND_NAMES=(init include exclude store list restore release index status delete prune check
+                        export-key change-passphrase)
 # The values of each command's operands, "verb|operand|values", the operand
 # as its usage writes it: dirs, files, or the command of archivectl whose
 # records give them, the first field of each; scripts/gen-docs.py writes the
@@ -84,7 +84,7 @@ usage: archivectl [-C <dir>] <command> [<options>]
   index [-n]                    build the index again from the repository
   status                        print the source and its repository
   delete [-n] [<id>...]         delete the archives named or piped in
-  prune [-n] [--keep-within <i>] delete archives older than KEEP_WITHIN (10y)
+  prune [-n] [--keep-within <i>]  delete archives older than KEEP_WITHIN (10y)
   check                         check the repository with borg check
   export-key [--paper]          print the key of the repository
   change-passphrase [-n]        give the repository a new passphrase

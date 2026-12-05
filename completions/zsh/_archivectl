@@ -15,7 +15,7 @@ _archivectl() {
     'index:build the index again from the repository'
     'status:print the source and its repository'
     'delete:delete the archives named or piped in'
-    'prune:'
+    'prune:delete archives older than KEEP_WITHIN (10y)'
     'check:check the repository with borg check'
     'export-key:print the key of the repository'
     'change-passphrase:give the repository a new passphrase'
@@ -95,7 +95,7 @@ _archivectl() {
             '*: :_files' ;;
         (prune) _arguments \
             '(-n --dry-run)'{-n,--dry-run}'[List what borg would prune and delete nothing.]' \
-            '--keep-within[A borg interval, as 10y, 6m or 30d.]:<interval>:' \
+            '--keep-within[A borg interval, as 30d; else KEEP_WITHIN, else 10y.]:<i>:' \
             '(-h --help)'{-h,--help}'[print this help]' \
             '*: :_files' ;;
         (check) _arguments \

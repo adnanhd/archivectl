@@ -3,14 +3,13 @@
 show_help() {
     cat <<'HELP'
 Usage:
-  archivectl prune [-n] [--keep-within <interval>]
+  archivectl prune [-n] [--keep-within <i>]
 
-Delete the archives older than the interval (KEEP_WITHIN in the config,
-else 10y) with borg prune --keep-within. borg compact frees the space.
+Delete the archives older than <i>; borg compact frees the space.
 
 Options:
-  -n, --dry-run               List what borg would prune and delete nothing.
-  --keep-within <interval>    A borg interval, as 10y, 6m or 30d.
+  -n, --dry-run      List what borg would prune and delete nothing.
+  --keep-within <i>  A borg interval, as 30d; else KEEP_WITHIN, else 10y.
 HELP
     exit 0
 }

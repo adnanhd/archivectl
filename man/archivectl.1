@@ -250,16 +250,16 @@ Delete the archives given by number or name, or else those whose ids begin the l
 \fB\-n\fR, \fB\-\-dry\-run\fR
 Report what would be deleted and delete nothing.
 .PD
-.SS "archivectl prune [\-n] [\-\-keep\-within <interval>]"
+.SS "archivectl prune [\-n] [\-\-keep\-within <i>]"
 .PP
-Delete the archives older than the interval \%(KEEP_WITHIN in the config, else 10y) with borg prune \-\-keep\-within. borg compact frees the space.
+Delete the archives older than <i>; borg compact frees the space.
 .PD 0
-.TP 24n
+.TP 19n
 \fB\-n\fR, \fB\-\-dry\-run\fR
 List what borg would prune and delete nothing.
-.TP 24n
-\fB\-\-keep\-within\fR <interval>
-A borg interval, as 10y, 6m or 30d.
+.TP 19n
+\fB\-\-keep\-within\fR <i>
+A borg interval, as 30d; else \%KEEP_WITHIN, else 10y.
 .PD
 .SS "archivectl check"
 .PP

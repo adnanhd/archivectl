@@ -61,6 +61,19 @@ Required by those;
 .B init
 sets it to
 .BR ./ .
+.TP
+.B KEEP_WITHIN
+The borg interval, as
+.BR 10y ,
+.B 6m
+or
+.BR 30d ,
+past which
+.B prune
+deletes an archive when given no
+.BR \-\-keep\-within ;
+default
+.BR 10y .
 .PP
 When no directory at or above the current one holds the file, the
 command ends with status 1; a file that leaves a required variable empty
