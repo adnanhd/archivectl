@@ -61,10 +61,6 @@ BORG_RSH='ssh -i ~/.ssh/borgbase_ed25519' archivectl init --repo ssh://xxxx@xxxx
 
 `make test` runs `python3 -m pytest tests`: every run gets its own `HOME`, state, backup root, Borg base directory and source tree under `$TMPDIR`, with a stub `pass` and, for remote repositories, a fake ssh. The tests check that `restore`, `release` and `delete` read back what `list` prints, that `-n` writes nothing, that `release` never deletes a file whose sha256 differs or is not in the index, the filters, the two-host name collision, that a rebuilt index equals the cached one, and that the help matches the code.
 
-## On this machine
-
-The checkout is `~/src/misc/backup/archivectl`, installed with `make install` into `~/.local`. No systemd unit or timer runs it. `/data`, `~/.claude`, `~/Documents`, `~/.local/share/.tokens`, `~/org`, `~/.password-store`, `~/src` and `~/Zotero` are sources, each with its repository on cengaver at `ssh://cengaver-borg/mnt/data/adnan/backup/borg/<name>` (`cengaver-borg` is a host in `~/.ssh/config`).
-
 ## License
 
 MIT.

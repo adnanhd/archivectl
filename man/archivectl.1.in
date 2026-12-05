@@ -155,9 +155,9 @@ is the source's path with its leading
 .B /
 left out and every other one written
 .BR __ :
-.I /home/adhd/test
+.I /srv/data/test
 is kept in
-.IR home__adhd__test .
+.IR srv__data__test .
 .TP
 .I $XDG_STATE_HOME/archivectl/<name>.log
 .TQ
