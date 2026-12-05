@@ -111,21 +111,26 @@ Add each <path> to the EXCLUDE lines of the manifest, .archivectl, and drop it f
 \fB\-n\fR, \fB\-\-dry\-run\fR
 Report what would be written and write nothing.
 .PD
-.SS "archivectl store [\-n] [\-\-stats]"
+.SS "archivectl store [\-n] [\-\-stats] [\-m <text>]"
 .PP
 Store the files of the source the manifest includes, less those it excludes, as a new archive of this host, and print its record. borg runs in the source, so every host stores the same relative paths.
 .PD 0
-.TP 15n
+.TP 22n
 \fB\-n\fR, \fB\-\-dry\-run\fR
 List on standard error what would be stored.
-.TP 15n
+.TP 22n
 \fB\-\-stats\fR
 Also print the statistics borg gives.
+.TP 22n
+\fB\-m\fR, \fB\-\-message\fR <text>
+Keep <text> in the archive's comment, after host=<host>.
 .PD
 .SS "archivectl list [\-\-host <h>] [\-\-within <days>d] [\-\-older <days>d] [\-\-max <size>] [<path>...]"
-\fBarchivectl list archives [\-\-human\-readable] [\-\-older N] [\-\-newer N] [\-\-first N] [\-\-last N]\fR
+\fBarchivectl list archives [\-\-human\-readable] [\-\-older N] [\-\-newer N] [\-\-first N] [\-\-last N] [\-\-except\-last N]\fR
 .br
 \fBarchivectl list entries\fR
+.br
+\fBarchivectl list config\fR
 .br
 .PP
 One record per file of the logical archive, the newest each host stored:
@@ -137,7 +142,10 @@ that content, else no. Content one host has twice is shown once. With no
 filter, the FILTER lines of this host select, or else every file.
 archives prints one record per archive, oldest first: number, date,
 size, files, the size deleting it frees, and its comment. entries
-prints the index: path, archive, host, mtime, size, sha256.
+prints the index: path, archive, host, mtime, size, sha256. config
+prints one record per directory archivectl keeps: config, data (the
+default backup root) and state (logs, archive numbers, the index), its
+path, and env, xdg or default for where the path came from.
 .fi
 .RE
 .PD 0
@@ -168,6 +176,9 @@ Then only the oldest N.
 .TP 18n
 \fB\-\-last\fR N
 Then only the newest N.
+.TP 18n
+\fB\-\-except\-last\fR N
+Then all but the newest N.
 .PD
 .SS "archivectl restore [\-n] [\-\-to <dir>] [\-\-host <h>] [\-\-within <days>d] [\-\-older <days>d] [\-\-max <size>] [<path>...]"
 .PP

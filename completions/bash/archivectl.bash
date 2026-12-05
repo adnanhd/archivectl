@@ -16,8 +16,8 @@ _archivectl() {
         init) COMPREPLY=($(compgen -W "-n --dry-run --repo --no-pass --store-passphrase -h --help -C -h --help" -- "$cur")) ;;
         include) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help" -- "$cur")) ;;
         exclude) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help" -- "$cur")) ;;
-        store) COMPREPLY=($(compgen -W "-n --dry-run --stats -h --help -C -h --help" -- "$cur")) ;;
-        list) COMPREPLY=($(compgen -W "-h --help --human-readable --older --newer --first --last --host --within --max -C -h --help" -- "$cur")) ;;
+        store) COMPREPLY=($(compgen -W "-n --dry-run --stats -m --message -h --help -C -h --help" -- "$cur")) ;;
+        list) COMPREPLY=($(compgen -W "-h --help --human-readable --older --newer --first --last --except-last --host --within --max -C -h --help" -- "$cur")) ;;
         restore) COMPREPLY=($(compgen -W "-n --dry-run --to --host --within --older --max -h --help -C -h --help" -- "$cur")) ;;
         release) COMPREPLY=($(compgen -W "-n --dry-run --host --within --older --max -h --help -C -h --help" -- "$cur")) ;;
         index) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help" -- "$cur")) ;;

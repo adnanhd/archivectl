@@ -48,6 +48,7 @@ _archivectl() {
         (store) _arguments \
             '(-n --dry-run)'{-n,--dry-run}'[List on standard error what would be stored.]' \
             '--stats[Also print the statistics borg gives.]' \
+            '(-m --message)'{-m,--message}'[Keep <text> in the archive'\''s comment, after host=<host>.]:<text>:' \
             '(-h --help)'{-h,--help}'[print this help]' \
             '*: :_files' ;;
         (list) _arguments \
@@ -57,6 +58,7 @@ _archivectl() {
             '--newer[Only the archives newer than N days.]:N:' \
             '--first[Then only the oldest N.]:N:' \
             '--last[Then only the newest N.]:N:' \
+            '--except-last[Then all but the newest N.]:N:' \
             '--host[Only the files host <h> stored.]:<h>:' \
             '--within[Only the files changed in the last <days> days.]:<days>d:' \
             '--max[Only the newest files, by mtime, up to <size>, as 1G.]:<size>:' \
