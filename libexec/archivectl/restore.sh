@@ -28,6 +28,7 @@ run() {
     local -a rest=()
     cwd=$(pwd)
     PROGRESS=restore PIPED=false DRY_RUN=false TARGET=""
+    MODULE_OPTIONS=(-n --dry-run --to)
     while [ $# -gt 0 ]; do
         case "$1" in
             -n|--dry-run) DRY_RUN=true ;;

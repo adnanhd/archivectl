@@ -120,6 +120,56 @@ def test_a_wrong_invocation_is_refused_in_one_line_and_changes_nothing(
     assert populated.state() == before
 
 
+# A typo: arguments, and what the one line on stderr says after the program name; status 2
+TYPOS = [
+    (["lsit"], "unknown command 'lsit'; did you mean list?"),
+    (["--hepl"], "unknown option '--hepl'; did you mean --help?"),
+    (["list", "--wihtin", "3d"], "list: unknown option '--wihtin'; did you mean --within?"),
+    (["restore", "--dry-rn"], "restore: unknown option '--dry-rn'; did you mean --dry-run?"),
+    (["release", "--hots", "x"], "release: unknown option '--hots'; did you mean --host?"),
+    (["list", "archives", "--olde", "3"], "list: unknown argument '--olde'; did you mean --older?"),
+]
+
+
+@pytest.mark.parametrize("args, says", TYPOS, ids=[" ".join(case[0]) for case in TYPOS])
+def test_a_typo_names_the_nearest_spelling(populated: Sandbox, args: list[str], says: str) -> None:
+    before = populated.state()
+    result = populated.run(*args)
+    assert (result.returncode, result.stdout, result.stderr) == (2, "", f"{TOOL.name}: {says}\n")
+    assert populated.state() == before
+
+
+def test_a_typo_of_each_command_names_it() -> None:
+    for command in sorted(OPTIONS):
+        typo = command[:-2] + command[-1] + command[-2]
+        result = subprocess.run([str(TOOL), typo], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        assert (result.returncode, result.stdout) == (2, ""), command
+        assert result.stderr == f"{TOOL.name}: unknown command '{typo}'; did you mean {command}?\n", command
+
+
+def test_a_misspelt_key_is_a_configuration_error_naming_the_nearest_key(sandbox: Sandbox) -> None:
+    sandbox.populate()
+    config = sandbox.source / CONFIG
+    config.write_text(config.read_text() + "SOURCE_DRI=./plain\n")
+    before = sandbox.state()
+    for args in (["list"], ["list", "archives"], ["store"], ["delete", "1"], ["status"], ["include", "plain"]):
+        result = sandbox.run(*args)
+        assert (result.returncode, result.stdout) == (3, ""), args
+        assert result.stderr == f"{TOOL.name}: {config}: unknown key SOURCE_DRI; did you mean SOURCE_DIR?\n", args
+    assert sandbox.state() == before
+
+
+def test_a_misspelt_filter_word_names_the_nearest(sandbox: Sandbox) -> None:
+    sandbox.env["ARCHIVECTL_HOST"] = "ha"
+    sandbox.populate()
+    with open(sandbox.source / CONFIG, "a") as config:
+        config.write("FILTER+=('ha withn=30d')\n")
+    result = sandbox.run("list")
+    assert (result.returncode, result.stdout) == (3, "")
+    assert result.stderr == (f"{TOOL.name}: {CONFIG}: 'withn=30d' in 'ha withn=30d' is not path=, within= or max=; "
+                             "did you mean within=?\n")
+
+
 @pytest.mark.parametrize("bad", ["nosuch", "..", "*"])
 def test_delete_refuses_an_unknown_name(populated: Sandbox, listings: dict[Path, str], bad: str) -> None:
     before = populated.state()

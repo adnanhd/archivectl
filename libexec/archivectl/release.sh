@@ -26,6 +26,7 @@ run() {
     local -a rest=()
     cwd=$(pwd)
     PROGRESS=release PIPED=false DRY_RUN=false
+    MODULE_OPTIONS=(-n --dry-run)
     for arg in "$@"; do
         case "$arg" in
             -n|--dry-run) DRY_RUN=true ;;

@@ -41,6 +41,11 @@ source "$LIB_DIR/common.sh"
 source "$OWN_LIB_DIR/logical.sh"
 # the manifest lines of .archivectl, empty unless it sets them
 INCLUDE=() EXCLUDE=() FILTER=()
+# every key a .archivectl may set; require_config refuses any other
+readonly CONFIG_KEYS=(BORG_REPO BORG_PASSCOMMAND BORG_RSH SOURCE_DIR INCLUDE EXCLUDE FILTER)
+# the commands, each run by the module of its name
+readonly COMMAND_NAMES=(init include exclude store list restore release index status delete check export-key
+                        change-passphrase)
 
 BORG_BACKUP_ROOT="${BORG_BACKUP_ROOT:-$(default_root borg "$HOME/.borg_backups")}"
 # the passphrase this run read, for its borg calls only
@@ -292,7 +297,10 @@ while [ $# -gt 0 ]; do
             shift 2
             ;;
         -h|--help) usage 0 ;;
-        -*) die "unknown option '$1'; see $PROG --help" $EXIT_INVALID_ARGS ;;
+        -*)
+            hint=$(spelling_hint "$1" -C -h --help)
+            die "unknown option '$1'${hint:-; see $PROG --help}" $EXIT_INVALID_ARGS
+            ;;
         *) break ;;
     esac
 done
@@ -306,10 +314,17 @@ COMMAND="$1"
 shift
 case "$COMMAND" in
     init|initialise) source "$MODULE_DIR/init.sh" ;;
-    include|exclude|store|list|restore|release|index|status|delete|prune|check|export-key|change-passphrase)
-        source "$MODULE_DIR/$COMMAND.sh" ;;
     # schlenk runs archivectl create; hidden until it runs store
     create) source "$MODULE_DIR/store.sh" ;;
-    *) die "unknown command '$COMMAND'; see $PROG --help" $EXIT_INVALID_ARGS ;;
+    *)
+        for name in "${COMMAND_NAMES[@]}" ""; do
+            [ "$name" != "$COMMAND" ] || break
+        done
+        if [ -z "$name" ]; then
+            hint=$(spelling_hint "$COMMAND" "${COMMAND_NAMES[@]}" initialise)
+            die "unknown command '$COMMAND'${hint:-; see $PROG --help}" $EXIT_INVALID_ARGS
+        fi
+        source "$MODULE_DIR/$COMMAND.sh"
+        ;;
 esac
 run "$@"

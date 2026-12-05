@@ -17,8 +17,9 @@ Every other command of
 finds the nearest one in the current directory or its parents, changes
 into the directory that holds it, and reads it with the shell's
 .B source
-builtin: the file is a bash script, run with the user's rights, and may
-set any variable.
+builtin: the file is a bash script, run with the user's rights.
+A line that sets a variable other than the ones below ends the command
+with status 3 and names the nearest of them.
 .PP
 These variables are read:
 .TP
@@ -96,7 +97,8 @@ The view each host keeps, one line
 .B FILTER+=('<host> path=<path> within=<days>d max=<size>')
 per rule, every part after the host optional and
 .B path=
-given any number of times.
+given any number of times; any other word ends the command with status 3
+and names the nearest.
 A file is in a host's view when one of its rules selects it;
 .BR list " and " restore
 select by them when given no filter, and

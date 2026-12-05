@@ -142,7 +142,8 @@ END {
 # name, FILTER_HOST, FILTER_WITHIN and FILTER_OLDER in days and FILTER_MAX
 # in bytes, and
 # FILTER_ARGS, the other arguments; PROGRESS names the command for its
-# messages
+# messages, and an unknown option the nearest of these and of the
+# command's own, MODULE_OPTIONS
 parse_filter_options() {
     FILTER_HOST="" FILTER_WITHIN="" FILTER_OLDER="" FILTER_MAX=""
     FILTER_ARGS=()
@@ -168,7 +169,8 @@ parse_filter_options() {
                 shift
                 ;;
             -h|--help) show_help ;;
-            -*) die "$PROGRESS: unknown option '$1'" $EXIT_INVALID_ARGS ;;
+            -*) die "$PROGRESS: unknown option '$1'$(spelling_hint "$1" --host --within --older --max -h --help \
+                    ${MODULE_OPTIONS[@]+"${MODULE_OPTIONS[@]}"})" $EXIT_INVALID_ARGS ;;
             *) FILTER_ARGS+=("$1") ;;
         esac
         shift
@@ -263,7 +265,8 @@ host_clauses() {
                     clause+="within=${word#within=}"; clause="${clause%d}"$'\n' ;;
                 max=*)
                     clause+="max=$(bytes_of "${word#max=}" || die "$CONFIG: '$word' is not a size." $EXIT_CONFIG_ERROR)"$'\n' ;;
-                *) die "$CONFIG: '$word' in '$line' is not path=, within= or max=." $EXIT_CONFIG_ERROR ;;
+                *) die "$CONFIG: '$word' in '$line' is not path=, within= or max=$(spelling_hint "${word%%=*}=" \
+                       path= within= max=)" $EXIT_CONFIG_ERROR ;;
             esac
         done
         CLAUSES+=("$clause")

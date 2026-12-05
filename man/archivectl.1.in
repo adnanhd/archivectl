@@ -88,12 +88,17 @@ passphrase needed with no terminal to ask on, or a wrong one.
 .TP
 .B 2
 A wrong invocation: an unknown command or option, a missing value or
-id, or ids given and piped in together.
+id, or ids given and piped in together; a misspelt command or option is
+named with the nearest spelling.
 .TP
 .B 3
 The
 .I .archivectl
-lacks a variable the command needs.
+lacks a variable the command needs, or sets one or has a
+.B FILTER
+word that
+.BR archivectl (5)
+does not name; the nearest one is named.
 .PD
 .PP
 Any other status is borg's.
