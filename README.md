@@ -34,6 +34,9 @@ archivectl list --within 30d                          # each file any host chang
 archivectl restore --host laptop --max 1G             # the newest 1G of what host laptop stored
 archivectl release -n                                 # what this host's FILTER lines leave out, to delete here
 archivectl status                                     # the source, its repository, how many, how big
+
+# a repository reached with its own ssh key; init keeps BORG_RSH in .archivectl
+BORG_RSH='ssh -i ~/.ssh/backup_ed25519' archivectl init --repo ssh://backup@example.org/./repo
 ```
 
 Every command that writes takes `-n` and then only reports what it would do. `list` prints one tab-separated record
@@ -43,7 +46,6 @@ per line, the path or id first, and `restore`, `release` and `delete` read them 
 archivectl list --within 30d | archivectl restore -n          # what would come back
 archivectl list --older 180d | archivectl release -n          # the files unchanged for 180 days, to delete here
 archivectl list archives --older 90 | archivectl delete -n    # the archives older than 90 days
-BORG_RSH='ssh -i ~/.ssh/backup_ed25519' archivectl init --repo ssh://backup@example.org/./repo
 ```
 
 ## Commands
