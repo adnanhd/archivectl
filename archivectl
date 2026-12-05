@@ -62,7 +62,7 @@ OPERANDS=(
     "delete|[<id>...]|list archives --cached"
 )
 
-BORG_BACKUP_ROOT="${BORG_BACKUP_ROOT:-$(default_root borg "$HOME/.borg_backups")}"
+BORG_BACKUP_ROOT="${BORG_BACKUP_ROOT:-$(default_root borg)}"
 # the passphrase this run read, for its borg calls only
 unset READ_PASSPHRASE
 
