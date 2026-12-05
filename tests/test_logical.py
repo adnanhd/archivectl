@@ -155,7 +155,8 @@ def test_list_restore_and_release_say_a_path_they_lack_and_act_on_the_others(san
     result = sandbox.run("list", "plain/pp.txt", "a.txt")
     assert (result.returncode, result.stdout, result.stderr) == (1, listed, near)
     result = sandbox.run("release", "-n", "plain/pp.txt", "a.txt")
-    assert result.returncode == 1 and near.replace("archive", "source") in result.stderr
+    assert result.returncode == 1
+    assert f"{TOOL.name}: the source has no file at plain/pp.txt; did you mean plain/p.txt?\n" in result.stderr
     assert "would release a.txt" in result.stderr
     (sandbox.source / "a.txt").unlink()
     result = sandbox.run("restore", "plain/pp.txt", "a.txt")
