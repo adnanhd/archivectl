@@ -19,6 +19,7 @@ complete -c archivectl -n 'not __fish_seen_subcommand_from init include exclude 
 complete -c archivectl -n 'not __fish_seen_subcommand_from init include exclude store list restore release index status delete prune check export-key change-passphrase initialise' -a initialise -d 'Same as `archivectl init\'; see init.'
 complete -c archivectl -s C -r -d 'run in <dir>'
 complete -c archivectl -s h -l help -d 'print this help'
+complete -c archivectl -s V -l version -d 'print the version'
 complete -c archivectl -n '__fish_seen_subcommand_from init' -s n -l dry-run -d 'Report what would be written and write nothing.'
 complete -c archivectl -n '__fish_seen_subcommand_from init' -l repo -r -d 'Use the repository at <url>, ssh:// or user@host:path.'
 complete -c archivectl -n '__fish_seen_subcommand_from init' -l no-pass -d 'Keep the passphrase out of pass.'

@@ -9,25 +9,25 @@ _archivectl() {
         [[ ${COMP_WORDS[i]} != -* ]] && { cmd=${COMP_WORDS[i]}; break; }
     done
     if [[ -z $cmd ]]; then
-        COMPREPLY=($(compgen -W "init include exclude store list restore release index status delete prune check export-key change-passphrase initialise -C -h --help" -- "$cur"))
+        COMPREPLY=($(compgen -W "init include exclude store list restore release index status delete prune check export-key change-passphrase initialise -C -h --help -V --version" -- "$cur"))
         return
     fi
     case $cmd in
-        init) COMPREPLY=($(compgen -W "-n --dry-run --repo --no-pass --store-passphrase -h --help -C -h --help" -- "$cur")) ;;
-        include) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help" -- "$cur")) ;;
-        exclude) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help" -- "$cur")) ;;
-        store) COMPREPLY=($(compgen -W "-n --dry-run --stats -m --message -h --help -C -h --help" -- "$cur")) ;;
-        list) COMPREPLY=($(compgen -W "-h --help --human-readable --older --newer --first --last --except-last --host --within --max -C -h --help" -- "$cur")) ;;
-        restore) COMPREPLY=($(compgen -W "-n --dry-run --to --host --within --older --max -h --help -C -h --help" -- "$cur")) ;;
-        release) COMPREPLY=($(compgen -W "-n --dry-run --host --within --older --max -h --help -C -h --help" -- "$cur")) ;;
-        index) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help" -- "$cur")) ;;
-        status) COMPREPLY=($(compgen -W "-h --help -C -h --help" -- "$cur")) ;;
-        delete) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help" -- "$cur")) ;;
-        prune) COMPREPLY=($(compgen -W "-n --dry-run --keep-within -h --help -C -h --help" -- "$cur")) ;;
-        check) COMPREPLY=($(compgen -W "-h --help -C -h --help" -- "$cur")) ;;
-        export-key) COMPREPLY=($(compgen -W "--paper -h --help -C -h --help" -- "$cur")) ;;
-        change-passphrase) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help" -- "$cur")) ;;
-        initialise) COMPREPLY=($(compgen -W "-n --dry-run --repo --no-pass --store-passphrase -h --help -C -h --help" -- "$cur")) ;;
+        init) COMPREPLY=($(compgen -W "-n --dry-run --repo --no-pass --store-passphrase -h --help -C -h --help -V --version" -- "$cur")) ;;
+        include) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help -V --version" -- "$cur")) ;;
+        exclude) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help -V --version" -- "$cur")) ;;
+        store) COMPREPLY=($(compgen -W "-n --dry-run --stats -m --message -h --help -C -h --help -V --version" -- "$cur")) ;;
+        list) COMPREPLY=($(compgen -W "-h --help --human-readable --older --newer --first --last --except-last --host --within --max -C -h --help -V --version" -- "$cur")) ;;
+        restore) COMPREPLY=($(compgen -W "-n --dry-run --to --host --within --older --max -h --help -C -h --help -V --version" -- "$cur")) ;;
+        release) COMPREPLY=($(compgen -W "-n --dry-run --host --within --older --max -h --help -C -h --help -V --version" -- "$cur")) ;;
+        index) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help -V --version" -- "$cur")) ;;
+        status) COMPREPLY=($(compgen -W "-h --help -C -h --help -V --version" -- "$cur")) ;;
+        delete) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help -V --version" -- "$cur")) ;;
+        prune) COMPREPLY=($(compgen -W "-n --dry-run --keep-within -h --help -C -h --help -V --version" -- "$cur")) ;;
+        check) COMPREPLY=($(compgen -W "-h --help -C -h --help -V --version" -- "$cur")) ;;
+        export-key) COMPREPLY=($(compgen -W "--paper -h --help -C -h --help -V --version" -- "$cur")) ;;
+        change-passphrase) COMPREPLY=($(compgen -W "-n --dry-run -h --help -C -h --help -V --version" -- "$cur")) ;;
+        initialise) COMPREPLY=($(compgen -W "-n --dry-run --repo --no-pass --store-passphrase -h --help -C -h --help -V --version" -- "$cur")) ;;
     esac
 }
 

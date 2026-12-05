@@ -11,7 +11,9 @@ MAN5DIR ?= $(PREFIX)/share/man/man5
 
 install: $(PROG)
 	install -d $(DESTDIR)$(BINDIR) $(DESTDIR)$(LIBDIR)
-	sed 's|^INSTALLED_MODULE_DIR=.*|INSTALLED_MODULE_DIR="$(LIBDIR)"|' $(PROG) >$(DESTDIR)$(BINDIR)/.$(PROG).new
+	version=$$(./$(PROG) -V | cut -d' ' -f2-) && \
+	sed -e 's|^INSTALLED_MODULE_DIR=.*|INSTALLED_MODULE_DIR="$(LIBDIR)"|' \
+	    -e "s|^INSTALLED_VERSION=.*|INSTALLED_VERSION=\"$$version\"|" $(PROG) >$(DESTDIR)$(BINDIR)/.$(PROG).new
 	chmod 755 $(DESTDIR)$(BINDIR)/.$(PROG).new
 	mv -f $(DESTDIR)$(BINDIR)/.$(PROG).new $(DESTDIR)$(BINDIR)/$(PROG)
 	install -m644 lib/common.sh libexec/logical.sh libexec/$(PROG)/*.sh $(DESTDIR)$(LIBDIR)

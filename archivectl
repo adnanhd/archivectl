@@ -18,8 +18,10 @@ PROG=archivectl
 CONFIG=.archivectl
 IGNORE=.archivectlignore
 
-# make install writes its LIBDIR here
+# make install writes its LIBDIR here, and the version of the checkout it
+# installed from
 INSTALLED_MODULE_DIR=""
+INSTALLED_VERSION=""
 
 # Installed, the modules and the library are in LIBDIR; in the source tree
 # the modules are in libexec/ and the library in lib/; a copy made by hand
@@ -75,7 +77,7 @@ usage: archivectl [-C <dir>] <command> [<options>]
   change-passphrase [-n]        give the repository a new passphrase
 
   <filter>: --host <h>, --within <days>d, --older <days>d, --max <size>
-  -C <dir> run in <dir>; -n report only, write nothing; -h print this help
+  -C <dir> run in <dir>; -n dry run; -h print this help; -V print the version
   archivectl list --within 30d | archivectl restore -n
 EOF
     exit "${1:-0}"
@@ -297,8 +299,9 @@ while [ $# -gt 0 ]; do
             shift 2
             ;;
         -h|--help) usage 0 ;;
+        -V|--version) print_version; exit 0 ;;
         -*)
-            hint=$(spelling_hint "$1" -C -h --help)
+            hint=$(spelling_hint "$1" -C -h --help -V --version)
             die "unknown option '$1'${hint:-; see $PROG --help}" $EXIT_INVALID_ARGS
             ;;
         *) break ;;

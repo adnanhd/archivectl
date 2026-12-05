@@ -24,6 +24,7 @@ _archivectl() {
   _arguments -C \
     '-C[run in <dir>]:<dir>:' \
     '(-h --help)'{-h,--help}'[print this help]' \
+    '(-V --version)'{-V,--version}'[print the version]' \
     '1: :->command' \
     '*:: :->args' && return
   case $state in
