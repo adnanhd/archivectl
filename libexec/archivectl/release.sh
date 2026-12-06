@@ -66,7 +66,7 @@ run() {
     while IFS= read -r path; do
         sha=$(local_sha256 "$path")
         if [ -z "$sha" ] || ! LC_ALL=C awk -F '\t' -v p="$path" -v s="$sha" \
-                '$1 == p && $6 == s { found = 1; exit } END { exit !found }' <<<"$ENTRIES"; then
+                '$1 "" == p "" && $6 "" == s "" { found = 1; exit } END { exit !found }' <<<"$ENTRIES"; then
             say "kept $(raw "$path"): the index holds no entry with its SHA-256"
         elif [ "$DRY_RUN" = true ]; then
             say "would release $(raw "$path")"

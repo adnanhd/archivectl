@@ -137,6 +137,40 @@ def test_release_deletes_a_file_whose_content_another_host_stored(two_hosts: tup
     assert not (box.source / "d" / "f").exists()
 
 
+TWINS = (("6910e5404744", "1234e5678901"), ("100000000000", "0001e0000011"), ("012345678901", "12345678901"), ("1.0", "1"), ("+1", "1"))
+
+
+@pytest.mark.parametrize(("one", "two"), TWINS)
+def test_paths_that_read_as_one_number_are_two_paths(sandbox: Sandbox, one: str, two: str) -> None:
+    """list, restore and release take two paths that are one number written two ways as two paths."""
+    sandbox.initialise()
+    write(sandbox.source / two, "two\n")
+    as_host(sandbox, "ha", "store")
+    lacking = as_host(sandbox, "ha", "list", one, ok=False)
+    assert (lacking.returncode, lacking.stdout) == (1, "")
+    write(sandbox.source / one, "one\n")
+    as_host(sandbox, "ha", "store")
+    assert [row[0] for row in records(as_host(sandbox, "ha", "list", one).stdout)] == [one]
+    target = sandbox.root / "out"
+    as_host(sandbox, "ha", "restore", "--to", str(target), one, two)
+    assert [(target / one).read_text(), (target / two).read_text()] == ["one\n", "two\n"]
+    write(target / one, "two\n")
+    as_host(sandbox, "ha", "restore", "--to", str(target), one)
+    assert (target / one).read_text() == "two\n"  # two's content is in no archive of one
+    write(sandbox.source / one, "two\n")
+    as_host(sandbox, "ha", "release", one)
+    assert (sandbox.source / one).read_text() == "two\n"
+
+
+@pytest.mark.parametrize(("one", "two"), [twin for twin in TWINS if twin[0][0] != "+"])  # a host name starts with a letter or digit
+def test_hosts_that_read_as_one_number_are_two_hosts(sandbox: Sandbox, one: str, two: str) -> None:
+    sandbox.initialise()
+    for host in (one, two):
+        write(sandbox.source / "f", f"{host}\n")
+        as_host(sandbox, host, "store")
+    assert {row[1] for row in records(as_host(sandbox, one, "list", "--host", one).stdout)} == {one}
+
+
 def test_list_restore_and_release_say_a_path_they_lack_and_act_on_the_others(sandbox: Sandbox) -> None:
     sandbox.populate()
     listed = sandbox.run_ok("list", "a.txt").stdout

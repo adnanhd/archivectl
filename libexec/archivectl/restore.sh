@@ -65,12 +65,12 @@ run() {
 # targets: each view row read on stdin as "target<TAB>row": the first row
 # of a path goes to the path, each other to <path>.<host>
 targets() {
-    LC_ALL=C awk -F '\t' -v OFS='\t' '{ print ($1 == last ? $1 "." $2 : $1), $0; last = $1 }'
+    LC_ALL=C awk -F '\t' -v OFS='\t' '{ print ($1 "" == last "" ? $1 "." $2 : $1), $0; last = $1 }'
 }
 
 # known PATH SHA: whether the index holds SHA for PATH
 known() {
-    LC_ALL=C awk -F '\t' -v p="$1" -v s="$2" '$1 == p && $6 == s { found = 1; exit } END { exit !found }' <<<"$ENTRIES"
+    LC_ALL=C awk -F '\t' -v p="$1" -v s="$2" '$1 "" == p "" && $6 "" == s "" { found = 1; exit } END { exit !found }' <<<"$ENTRIES"
 }
 
 # extract_plan PLAN: extract each row of PLAN, "target<TAB>path<TAB>host

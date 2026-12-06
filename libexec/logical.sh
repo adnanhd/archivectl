@@ -107,10 +107,10 @@ BEGIN {
 function wanted(p,    i) {
     if (np == 0) return 1
     for (i = 1; i <= np; i++)
-        if (prefix[i] == "." || p == prefix[i] || index(p, prefix[i] "/") == 1) return 1
+        if (prefix[i] == "." || p "" == prefix[i] "" || index(p, prefix[i] "/") == 1) return 1
     return 0
 }
-ENVIRON["SEL_HOST"] != "" && $2 != ENVIRON["SEL_HOST"] { next }
+ENVIRON["SEL_HOST"] != "" && $2 "" != ENVIRON["SEL_HOST"] "" { next }
 !wanted($1) { next }
 {
     if (!($1 in newest)) { newest[$1] = $4; order[++n] = $1 }
@@ -224,7 +224,7 @@ read_paths() {
 # tab-separated ROWS, or a directory above one
 has_path() {
     [ "$1" != . ] || return 0
-    P="$1" LC_ALL=C awk -F '\t' '$1 == ENVIRON["P"] || index($1, ENVIRON["P"] "/") == 1 { found = 1; exit }
+    P="$1" LC_ALL=C awk -F '\t' '$1 "" == ENVIRON["P"] "" || index($1, ENVIRON["P"] "/") == 1 { found = 1; exit }
         END { exit !found }' <<<"$2"
 }
 
