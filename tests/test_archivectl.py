@@ -416,6 +416,20 @@ def test_install_replaces_a_link_and_not_what_it_points_at(tmp_path: Path) -> No
     assert versions[0] == versions[1] and versions[0].startswith(f"{TOOL.name} ")
 
 
+def test_install_and_uninstall_take_the_prefix_as_written(tmp_path: Path) -> None:
+    prefix = tmp_path / "pre fix ' \" & \\ |"  # a space, both quotes, &, a backslash and |
+    assert make("install", prefix).returncode == 0
+    installed = prefix / "bin" / TOOL.name
+    result = subprocess.run([str(installed), "list"], cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode == 1 and f"no {CONFIG}" in result.stderr
+    versions = [subprocess.run([str(tool), "-V"], cwd=tmp_path, capture_output=True, text=True).stdout
+                for tool in (installed, TOOL)]
+    assert versions[0] == versions[1] and versions[0].startswith(f"{TOOL.name} ")
+    assert [path.name for path in tmp_path.iterdir()] == [prefix.name]
+    assert make("uninstall", prefix).returncode == 0
+    assert [path for path in prefix.rglob("*") if not path.is_dir()] == []
+
+
 def test_the_log_names_files_borg_could_not_read_and_not_its_messages(sandbox: Sandbox) -> None:
     (sandbox.source / "C dir").mkdir()
     (sandbox.source / "C dir/secret").write_text("unreadable\n")
