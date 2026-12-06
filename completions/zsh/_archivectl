@@ -49,13 +49,14 @@ _archivectl() {
         (store) _arguments \
             '(-n --dry-run)'{-n,--dry-run}'[List on standard error what would be stored.]' \
             '--stats[Also print the statistics borg gives.]' \
+            '--human-readable[Sizes in IEC units in a pipe too, as 822G.]' \
             '(-m --message)'{-m,--message}'[Keep <text> in the comment, after host=<host>.]:<text>:' \
             '(-h --help)'{-h,--help}'[print this help]' \
             '*: :_files' ;;
         (list) _arguments \
-            '--cached[Only number and date, read from the cache.]' \
+            '--cached[Only number and date, from the cache, without borg.]' \
+            '--human-readable[Sizes in IEC units in a pipe too, as 822G.]' \
             '(-h --help)'{-h,--help}'[print this help]' \
-            '--human-readable[Sizes in K, M, G, T instead of bytes.]' \
             '--older[Only the files unchanged in the last <days> days.]:<days>d:' \
             '--newer[Only the archives newer than N days.]:N:' \
             '--first[Then only the oldest N.]:N:' \
@@ -87,6 +88,7 @@ _archivectl() {
             '(-h --help)'{-h,--help}'[print this help]' \
             '*: :_files' ;;
         (status) _arguments \
+            '--human-readable[Sizes in IEC units in a pipe too, as 822G.]' \
             '(-h --help)'{-h,--help}'[print this help]' \
             '*: :_files' ;;
         (delete) _arguments \

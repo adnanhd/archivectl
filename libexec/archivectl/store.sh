@@ -3,7 +3,7 @@
 show_help() {
     cat <<'HELP'
 Usage:
-  archivectl store [-n] [--stats] [-m <text>]
+  archivectl store [-n] [--stats] [-m <text>] [--human-readable]
 
 Store what the manifest includes, less what it excludes, as a new archive
 of this host, and print its record. borg runs in the source, so every
@@ -18,17 +18,19 @@ Options:
   --stats        Also print the statistics borg gives.
   -m, --message <text>
                  Keep <text> in the comment, after host=<host>.
+  --human-readable  Sizes in IEC units in a pipe too, as 822G.
 HELP
     exit 0
 }
 
 run() {
-    local status=0 STATS=false MESSAGE=""
+    local status=0 STATS=false MESSAGE="" human=false
     DRY_RUN=false
     while [ $# -gt 0 ]; do
         case "$1" in
             -n|--dry-run) DRY_RUN=true ;;
             --stats) STATS=true ;;
+            --human-readable) human=true ;;
             -m|--message)
                 [ $# -gt 1 ] || die "store: $1 needs a text." $EXIT_INVALID_ARGS
                 [[ "$2" != *[[:cntrl:]]* ]] || die "store: $1 takes one line of text." $EXIT_INVALID_ARGS
@@ -36,10 +38,12 @@ run() {
                 shift
                 ;;
             -h|--help) show_help ;;
-            *) die "store: unknown argument '$1'" $EXIT_INVALID_ARGS ;;
+            *) die "store: unknown argument '$1'$(spelling_hint "$1" -n --dry-run --stats -m --message \
+                --human-readable -h --help)" $EXIT_INVALID_ARGS ;;
         esac
         shift
     done
+    units borg "$human"
     enter_repository SOURCE_DIR BORG_REPO
     this_host
     build_exclude_params borg

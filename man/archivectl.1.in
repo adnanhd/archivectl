@@ -42,15 +42,12 @@ index entry.
 A path two hosts stored with different content is restored twice, the
 newest at its name and the other at
 .IR <name>.<host> .
-A filter is
-.BR \-\-host ,
-.BR \-\-within " <days>d"
-(changed in the last days),
-.BR \-\-older " <days>d"
-(unchanged in the last days) and
-.BR \-\-max " <size>"
-(the newest files, by mtime, up to the size), and paths; with none, this
-host's
+With no filter
+.RB ( \-\-host ,
+.BR \-\-within ,
+.BR \-\-older ,
+.B \-\-max
+or paths), this host's
 .B FILTER
 lines in the manifest select.
 .PP
@@ -117,6 +114,9 @@ Where
 puts repositories, here or on another host; default that of
 .IR "<config dir>/config" ,
 else the data dir.
+In that file
+.B HUMAN_READABLE=false
+keeps sizes on a terminal in bytes.
 .TP
 .BR BORG_PASSPHRASE ", " BORG_PASSCOMMAND
 The passphrase, or a command that prints it; without either, here or in

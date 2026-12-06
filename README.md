@@ -54,16 +54,16 @@ archivectl list archives --older 90 | archivectl delete -n    # the archives old
 | --- | --- |
 | `init [-n] [--repo URL] [--no-pass] [--store-passphrase] [PATH]` | Make PATH, or the current directory, a source with an encrypted Borg repository, its passphrase kept in pass |
 | `include [-n] PATH...`, `exclude [-n] PATH...` | Add paths to the `INCLUDE` or `EXCLUDE` lines of the manifest, `.archivectl`, and drop them from the other |
-| `store [-n] [--stats] [-m TEXT]` | Store what the manifest includes, less what it excludes, as a new archive of this host, and print its record |
-| `list [FILTER...] [PATH...]` | One record per file of the logical archive: path, host, archive, mtime, size, sha256, and `yes` when the file here has that content, else `no` |
+| `store [-n] [--stats] [-m TEXT] [--human-readable]` | Store what the manifest includes, less what it excludes, as a new archive of this host, and print its record |
+| `list [FILTER...] [--human-readable] [PATH...]` | One record per file of the logical archive: path, host, archive, mtime, size, sha256, and `yes` when the file here has that content, else `no` |
 | `list archives [--human-readable] [--older N] [--newer N] [--first N] [--last N] [--except-last N]` | One record per archive, oldest first: number, date, size, files, the size deleting it frees, comment |
 | `list archives --cached` | The number and date of each archive, from the cache, running no borg |
-| `list entries` | The index: path, archive, host, mtime, size, sha256 |
-| `list config` | The config, data, state and cache directories, each with where it came from |
+| `list entries [--human-readable]` | The index: path, archive, host, mtime, size, sha256 |
+| `list config` | The config, data, state and cache directories and `HUMAN_READABLE`, each with where it came from |
 | `restore [-n] [--to DIR] [FILTER...] [PATH...]` | Extract the newest version of each file selected, whichever host stored it, into the source or DIR |
 | `release [-n] [FILTER...] [PATH...]` | Delete the local files the archive holds: those given or piped in, or those this host's view leaves out |
 | `index [-n]` | Build the index again from the repository |
-| `status` | One record of the source here: source, repository, number of archives, number and date of the newest, bytes it takes |
+| `status [--human-readable]` | One record of the source here: source, repository, number of archives, number and date of the newest, bytes it takes |
 | `delete [-n] [ID...]` | Delete the archives named, or else those whose ids begin the lines on stdin |
 | `prune [-n] [--keep-within I]` | Delete the archives older than I, a borg interval such as `30d`, else `KEEP_WITHIN`, else `10y` |
 | `check` | Check the repository with `borg check`; the status is borg's |
@@ -147,7 +147,9 @@ A line that sets any other variable, or a `FILTER` word other than these, ends t
 nearest key or word. `init` writes every value quoted for the shell (`printf %q`).
 
 `init` puts the repository under `BORG_BACKUP_ROOT`, taken from the environment, else from the file `config` in the
-config directory, else the data directory. `<name>` is the source's path with its first `/` left out and the others
+config directory, else the data directory. That file may also set `HUMAN_READABLE=false`, which keeps the sizes of
+`status` and `list` in bytes on a terminal; by default a terminal shows them in IEC units, as `du -h` writes them,
+and `--human-readable` shows them so in a pipe too. `<name>` is the source's path with its first `/` left out and the others
 written `__`. `ARCHIVECTL_HOST` names this host in archives and filters; by default it is the short host name.
 
 | Directory | Variable | Default |

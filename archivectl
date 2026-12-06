@@ -325,7 +325,7 @@ nearest_archive() {
 # stdin as the record "number<TAB>date<TAB>size<TAB>files<TAB>own<TAB>comment":
 # the original size in bytes, the number of files, the bytes only this
 # archive holds (what deleting it frees), and its comment; with HUMAN=true
-# in the environment the two sizes in K, M, G
+# in the environment, as units exports it, the two sizes in IEC units
 with_sizes() {
     local entries info
     entries=$(cat)

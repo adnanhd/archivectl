@@ -510,7 +510,7 @@ def test_bash_completes_the_cached_archive_numbers_the_kinds_directories_and_fil
     cases = {"delete ": numbers, "delete -n 1 ": numbers, "init ": directories, "init fresh ": [],
              "initialise ": directories, "-C ": directories, "restore --to ": directories, "include pl": ["plain"],
              "list ": ["archives", "config", "entries", *files], "list a.txt ": files, "list archives ": [],
-             "list config ": [], "list --": ["--help", "--host", "--max", "--older", "--within"],
+             "list config ": [], "list --": ["--help", "--host", "--human-readable", "--max", "--older", "--within"],
              "list archives --c": ["--cached"], "lis": ["list"], "--v": ["--version"], "status ": [], "store ": [],
              "restore --host ": [], "init --repo ": [], "list archives --older ": [],
              f"-C {sandbox.root} delete ": [], f"-C {sandbox.source}/plain delete ": numbers}
@@ -526,7 +526,7 @@ def test_fish_completes_the_cached_archive_numbers_with_dates_the_kinds_director
     cases = {"delete ": dated, "delete -n 1 ": dated, "init ": directories, "init fresh ": [],
              "-C ": directories, "restore --to ": directories, "include pl": ["plain/"],
              "list ": sorted(["archives", "config", "entries", *files]), "list archives ": [], "list config ": [],
-             "list archives --c": ["--cached\tOnly number and date, read from the cache."],
+             "list archives --c": ["--cached\tOnly number and date, from the cache, without borg."],
              "lis": ["list\tprint each file of the logical archive"], "status ": [], "store ": [],
              "restore --host ": [], f"-C {sandbox.root} delete ": [], f"-C {sandbox.source}/plain delete ": dated}
     for line, offered in cases.items():
@@ -780,7 +780,7 @@ KINDS = ("config", "data", "state", "cache")
 def test_list_config_prints_each_directory_and_its_source(sandbox: Sandbox) -> None:
     listed = sandbox.run_ok("list", "config", cwd=sandbox.root)
     assert listed.stdout == "".join(f"{kind}\t{sandbox.env[f'XDG_{kind.upper()}_HOME']}/archivectl\txdg\n"
-                                    for kind in KINDS)
+                                    for kind in KINDS) + "HUMAN_READABLE\ttrue\tdefault\n"
     for kind in KINDS:
         del sandbox.env[f"XDG_{kind.upper()}_HOME"]
     sandbox.env["ARCHIVECTL_DATA_DIR"] = str(sandbox.root / "d")
@@ -788,7 +788,78 @@ def test_list_config_prints_each_directory_and_its_source(sandbox: Sandbox) -> N
         f"config\t{sandbox.home}/.config/archivectl\tdefault\n"
         f"data\t{sandbox.root}/d\tenv\n"
         f"state\t{sandbox.home}/.local/state/archivectl\tdefault\n"
-        f"cache\t{sandbox.home}/.cache/archivectl\tdefault\n")
+        f"cache\t{sandbox.home}/.cache/archivectl\tdefault\n"
+        "HUMAN_READABLE\ttrue\tdefault\n")
+
+
+def on_terminal(box: Sandbox, *args: str) -> str:
+    """TOOL with ARGS in src/ on a terminal, which script gives it: stdout with the terminal's line ends undone, and
+    stderr dropped."""
+    command = shlex.join([str(TOOL), *args]) + " 2>/dev/null"
+    done = subprocess.run(["script", "-qec", command, "/dev/null"], cwd=box.source, env={**box.env, "SHELL": "/bin/sh"},
+                          stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr
+    return done.stdout.replace("\r\n", "\n")
+
+
+def iec(n: int) -> str:
+    """N bytes as du -h and numfmt --to=iec write them."""
+    return subprocess.run(["numfmt", "--to=iec", str(n)], capture_output=True, text=True, check=True).stdout.strip()
+
+
+SIZED = ((("status",), (6,)), (("list", "archives"), (3, 5)), (("list", "entries"), (5,)), (("list",), (5,)))
+
+
+def test_sizes_are_in_iec_units_on_a_terminal_and_with_human_readable(sandbox: Sandbox) -> None:
+    sandbox.initialise()
+    (sandbox.source / "big.bin").write_bytes(os.urandom(3_000_000))
+    (sandbox.source / "mid.bin").write_bytes(os.urandom(5000))
+    sandbox.run_ok("store")
+    for args, fields in SIZED:
+        piped = sandbox.run_ok(*args).stdout
+        units = sandbox.run_ok(*args, "--human-readable").stdout
+        want = "".join("\t".join(iec(int(field)) if n + 1 in fields and field.isdigit() else field
+                                 for n, field in enumerate(line.split("\t"))) + "\n" for line in piped.splitlines())
+        assert units == want, args
+        assert on_terminal(sandbox, *args) == units, args
+    for store in (lambda: sandbox.run_ok("store", "--human-readable").stdout, lambda: on_terminal(sandbox, "store")):
+        stored = store()
+        assert stored == sandbox.run_ok("list", "archives", "--human-readable").stdout.splitlines(keepends=True)[-1]
+    entries = sandbox.run_ok("list", "entries").stdout
+    assert "\t3000000\t" in entries and "\t2.9M\t" in sandbox.run_ok("list", "entries", "--human-readable").stdout
+    # sort -h orders the units as sort -n orders the bytes
+    def sorted_column(text: str, how: str) -> list[str]:
+        done = subprocess.run(["sort", "-t", "\t", f"-k5,5{how}"], input=text, capture_output=True, text=True,
+                              env={**os.environ, "LC_ALL": "C"}, check=True)
+        return [line.split("\t")[4] for line in done.stdout.splitlines()]
+    units = sandbox.run_ok("list", "entries", "--human-readable").stdout
+    assert sorted_column(units, "h") == [iec(int(n)) for n in sorted_column(entries, "n")]
+    config = sandbox.home / ".config" / "archivectl" / "config"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text("HUMAN_READABLE=false\n")
+    for args, _ in SIZED:
+        assert on_terminal(sandbox, *args) == sandbox.run_ok(*args).stdout, args
+    assert sandbox.run_ok("list", "config").stdout.endswith("HUMAN_READABLE\tfalse\tconfig\n")
+
+
+def test_a_misspelt_human_readable_option_key_or_value_names_the_nearest(sandbox: Sandbox) -> None:
+    sandbox.initialise()
+    result = sandbox.run("status", "--human-readabel")
+    assert (result.returncode, result.stdout) == (2, "") and "did you mean --human-readable?" in result.stderr
+    for args in (["list", "--human-readabel"], ["list", "archives", "--human-readabel"],
+                 ["list", "entries", "--human-readabel"], ["store", "--human-readabel"]):
+        result = sandbox.run(*args)
+        assert (result.returncode, result.stdout) == (2, "") and "did you mean --human-readable?" in result.stderr, args
+    config = sandbox.home / ".config" / "archivectl" / "config"
+    config.parent.mkdir(parents=True, exist_ok=True)
+    config.write_text("HUMAN_READABLE=ture\n")
+    result = sandbox.run("status")
+    assert (result.returncode, result.stdout) == (3, "")
+    assert f"{config}: HUMAN_READABLE cannot be 'ture'; did you mean true?" in result.stderr
+    config.write_text("HUMAN_REDABLE=false\n")
+    result = sandbox.run("list", "config")
+    assert (result.returncode, result.stdout) == (3, "")
+    assert f"{config}: unknown key HUMAN_REDABLE; did you mean HUMAN_READABLE?" in result.stderr
 
 
 @pytest.mark.xfail(strict=True, reason="sequence_file in archivectl and index_dir in libexec/logical.sh read "

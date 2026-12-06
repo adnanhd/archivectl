@@ -51,12 +51,12 @@ _archivectl() {
             init|initialise) _archivectl_words -n --dry-run --repo --no-pass --store-passphrase -h --help ;;
             include) _archivectl_words -n --dry-run -h --help ;;
             exclude) _archivectl_words -n --dry-run -h --help ;;
-            store) _archivectl_words -n --dry-run --stats -m --message -h --help ;;
-            list) case ${operands[0]:-} in archives) _archivectl_words --human-readable --older --newer --first --last --except-last --cached -h --help ;; entries) _archivectl_words -h --help ;; config) _archivectl_words -h --help ;; *) _archivectl_words --host --within --older --max -h --help ;; esac ;;
+            store) _archivectl_words -n --dry-run --stats --human-readable -m --message -h --help ;;
+            list) case ${operands[0]:-} in archives) _archivectl_words --human-readable --older --newer --first --last --except-last --cached -h --help ;; entries) _archivectl_words --human-readable -h --help ;; config) _archivectl_words -h --help ;; *) _archivectl_words --human-readable --host --within --older --max -h --help ;; esac ;;
             restore) _archivectl_words -n --dry-run --to --host --within --older --max -h --help ;;
             release) _archivectl_words -n --dry-run --host --within --older --max -h --help ;;
             index) _archivectl_words -n --dry-run -h --help ;;
-            status) _archivectl_words -h --help ;;
+            status) _archivectl_words --human-readable -h --help ;;
             delete) _archivectl_words -n --dry-run -h --help ;;
             prune) _archivectl_words -n --dry-run --keep-within -h --help ;;
             check) _archivectl_words -h --help ;;

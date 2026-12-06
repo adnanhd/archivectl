@@ -48,15 +48,12 @@ index entry.
 A path two hosts stored with different content is restored twice, the
 newest at its name and the other at
 .IR <name>.<host> .
-A filter is
-.BR \-\-host ,
-.BR \-\-within " <days>d"
-(changed in the last days),
-.BR \-\-older " <days>d"
-(unchanged in the last days) and
-.BR \-\-max " <size>"
-(the newest files, by mtime, up to the size), and paths; with none, this
-host's
+With no filter
+.RB ( \-\-host ,
+.BR \-\-within ,
+.BR \-\-older ,
+.B \-\-max
+or paths), this host's
 .B FILTER
 lines in the manifest select.
 .PP
@@ -114,7 +111,7 @@ Add each <path> to the EXCLUDE lines of the manifest, .archivectl, and drop it f
 \fB\-n\fR, \fB\-\-dry\-run\fR
 Report what would be written and write nothing.
 .PD
-.SS "archivectl store [\-n] [\-\-stats] [\-m <text>]"
+.SS "archivectl store [\-n] [\-\-stats] [\-m <text>] [\-\-human\-readable]"
 .PP
 Store what the manifest includes, less what it excludes, as a new archive of this host, and print its record. borg runs in the source, so every host stores the same relative paths; a path included from outside the source is stored by its absolute path, less the leading /, whole but for the EXCLUDE paths, as .archivectlignore is the source's. With \%STORE_WITHIN=<days> in the config, only files changed within that many days are stored (find \-mtime), and .archivectlignore is not read.
 .PD 0
@@ -127,18 +124,21 @@ Also print the statistics borg gives.
 .TP 22n
 \fB\-m\fR, \fB\-\-message\fR <text>
 Keep <text> in the comment, after host=<host>.
+.TP 22n
+\fB\-\-human\-readable\fR
+Sizes in IEC units in a pipe too, as 822G.
 .PD
-.SS "archivectl list [\-\-host <h>] [\-\-within <days>d] [\-\-older <days>d] [\-\-max <size>] [<path>...]"
+.SS "archivectl list [\-\-human\-readable] [\-\-host <h>] [\-\-within <days>d] [\-\-older <days>d] [\-\-max <size>] [<path>...]"
 \fBarchivectl list archives [\-\-human\-readable] [\-\-older N] [\-\-newer N] [\-\-first N] [\-\-last N] [\-\-except\-last N]\fR
 .br
 \fBarchivectl list archives \-\-cached\fR
 .br
-\fBarchivectl list entries\fR
+\fBarchivectl list entries [\-\-human\-readable]\fR
 .br
 \fBarchivectl list config\fR
 .br
 .PP
-One record per file of the logical archive, the newest each host stored: path, host, archive, mtime, size, sha256, and yes when the file here has that content, else no. Content one host has twice is shown once. With no filter, the FILTER lines of this host select, or else every file. archives prints one record per archive, oldest first: number, date, size, files, the size deleting it frees, and its comment; with \-\-cached only number and date, from the cache, running no borg. entries prints the index: path, archive, host, mtime, size, sha256. config prints one record per directory archivectl keeps: config, data (the default backup root), state (logs, archive numbers, the index) and cache (what list archives \-\-cached prints), its path, and env, xdg or default for where the path came from.
+One record per file of the logical archive, the newest each host stored: path, host, archive, mtime, size, sha256, and yes when the file here has that content, else no. Content one host has twice is shown once. With no filter, the FILTER lines of this host select, or else every file. archives prints one record per archive, oldest first: number, date, size, files, the size deleting it frees, and its comment. entries prints the index: path, archive, host, mtime, size, sha256. config prints one record per directory archivectl keeps: config, data (the default backup root), state (logs, archive numbers, the index) and cache (what list archives \-\-cached prints), its path, and env, xdg or default for its source, then \%HUMAN_READABLE, its value and source.
 .PD 0
 .TP 18n
 \fB\-\-host\fR <h>
@@ -154,7 +154,7 @@ Only the files unchanged in the last <days> days.
 Only the newest files, by mtime, up to <size>, as 1G.
 .TP 18n
 \fB\-\-human\-readable\fR
-Sizes in K, M, G, T instead of bytes.
+Sizes in IEC units in a pipe too, as 822G.
 .TP 18n
 \fB\-\-older\fR N
 Only the archives older than N days.
@@ -172,7 +172,7 @@ Then only the newest N.
 Then all but the newest N.
 .TP 18n
 \fB\-\-cached\fR
-Only number and date, read from the cache.
+Only number and date, from the cache, without borg.
 .PD
 .SS "archivectl restore [\-n] [\-\-to <dir>] [\-\-host <h>] [\-\-within <days>d] [\-\-older <days>d] [\-\-max <size>] [<path>...]"
 .PP
@@ -225,9 +225,14 @@ Drop the cached index of the repository and build it again from borg list; it pr
 \fB\-n\fR, \fB\-\-dry\-run\fR
 Report what would be rebuilt and write nothing.
 .PD
-.SS "archivectl status"
+.SS "archivectl status [\-\-human\-readable]"
 .PP
 Print one record of the backup source here: source, repository, number of archives, number and date of the newest, and the bytes it takes.
+.PD 0
+.TP 18n
+\fB\-\-human\-readable\fR
+Sizes in IEC units in a pipe too, as 822G.
+.PD
 .SS "archivectl delete [\-n] [<id>...]"
 .PP
 Delete the archives given by number or name, or else those whose ids begin the lines on standard input, as list archives prints them. Ids and piped input together are refused. borg compact frees the space.
@@ -317,6 +322,9 @@ Where
 puts repositories, here or on another host; default that of
 .IR "<config dir>/config" ,
 else the data dir.
+In that file
+.B HUMAN_READABLE=false
+keeps sizes on a terminal in bytes.
 .TP
 .BR BORG_PASSPHRASE ", " BORG_PASSCOMMAND
 The passphrase, or a command that prints it; without either, here or in
