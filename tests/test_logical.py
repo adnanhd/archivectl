@@ -24,7 +24,8 @@ def write(path: Path, text: str, age_days: float = 0) -> None:
 
 
 def records(text: str) -> list[list[str]]:
-    return [line.split("\t") for line in text.splitlines()]
+    """The fields of each line of TEXT, a line ending at a newline alone, not at a C1 or other separator."""
+    return [line.split("\t") for line in text.removesuffix("\n").split("\n")] if text else []
 
 
 def sha(path: Path) -> str:
@@ -197,6 +198,24 @@ def test_a_lacking_path_next_to_a_name_holding_an_escape_gets_that_name(sandbox:
     result = as_host(sandbox, "ha", "list", name + "x", ok=False)
     said = f"{TOOL.name}: the archive has no file at {written}x; did you mean {written}?\n"
     assert (result.returncode, result.stdout, result.stderr) == (1, "", said)
+
+
+# A name, and the path field list prints for it in folder d: tierctl's escapes, \\ \t \n \r and \xNN for each other
+# control byte; a dot, star, bracket and C1 character stay as they are
+WRITTEN = [("a.b*c[d", "a.b*c[d"), ("a\\b", "a\\\\b"), ("a\tb", "a\\tb"), ("a\nb", "a\\nb"), ("a\rb", "a\\rb"),
+           ("a\x01b\x7f", "a\\x01b\\x7f"), ("\x85", "\x85")]
+
+
+@pytest.mark.parametrize(("name", "written"), WRITTEN)
+def test_list_writes_a_path_as_tierctl_writes_a_field_and_restore_reads_it_back(sandbox: Sandbox, name: str,
+                                                                                 written: str) -> None:
+    sandbox.initialise()
+    write(sandbox.source / "d" / name, "one\n")
+    as_host(sandbox, "ha", "store")
+    assert f"d/{written}" in [row[0] for row in records(as_host(sandbox, "ha", "list").stdout)]
+    target = sandbox.root / "out"
+    as_host(sandbox, "ha", "restore", "--to", str(target), stdin=f"d/{written}\n")
+    assert (target / "d" / name).read_text() == "one\n"
 
 
 def test_list_restore_and_release_say_a_path_they_lack_and_act_on_the_others(sandbox: Sandbox) -> None:

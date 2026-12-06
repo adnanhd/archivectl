@@ -441,7 +441,7 @@ def test_files_borg_could_not_read_are_named_with_their_own_bytes(sandbox: Sandb
     stderr = os.fsencode(result.stderr)
     assert b"x\xfe" in stderr and b"x\xff" in stderr and b"\xed\xb3" not in stderr
     log = next((sandbox.home / ".local/state/archivectl").glob("*.log")).read_bytes()
-    assert b"x\xfe could not be read" in log and b"x\xff could not be read" in log
+    assert b"x\\xfe could not be read" in log and b"x\\xff could not be read" in log  # as tierctl writes a field
 
 
 def test_a_source_borg_cannot_enter_is_reported_as_such(sandbox: Sandbox) -> None:
