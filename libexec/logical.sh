@@ -346,7 +346,7 @@ local_sha256() {
     local file
     file="$REPO_ROOT/$SOURCE_DIR/$(raw "$1")"
     [ -f "$file" ] && [ ! -L "$file" ] || return 0
-    sha256sum -- "$file" | cut -c1-64
+    sha256sum <"$file" | cut -c1-64
 }
 
 # set_manifest ADD DROP CWD PATH...: in the manifest, add the line

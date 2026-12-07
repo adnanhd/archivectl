@@ -92,7 +92,7 @@ extract_plan() {
             [ "$archive" = "$name" ] || continue
             file="$TARGET/$(raw "$target")"
             here=""
-            [ ! -f "$file" ] || here=$(sha256sum -- "$file" | cut -c1-64)
+            [ ! -f "$file" ] || here=$(sha256sum <"$file" | cut -c1-64)
             if [ "$here" = "$sha" ]; then
                 continue
             elif [ -e "$file" ] && { [ -z "$here" ] || ! known "$target" "$here"; }; then
@@ -110,7 +110,7 @@ extract_plan() {
         while IFS=$'\t' read -r target path host archive mtime size sha; do
             [ "$archive" = "$name" ] && [ -f "$scratch/$name/$(raw "$path")" ] || continue
             file="$TARGET/$(raw "$target")"
-            [ ! -f "$file" ] || [ "$(sha256sum -- "$file" | cut -c1-64)" != "$sha" ] || continue
+            [ ! -f "$file" ] || [ "$(sha256sum <"$file" | cut -c1-64)" != "$sha" ] || continue
             mkdir -p -- "$(dirname -- "$file")"
             cp -p -- "$scratch/$name/$(raw "$path")" "$file"
             say "restored $(raw "$target") from archive $archive of $host"
