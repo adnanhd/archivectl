@@ -14,11 +14,34 @@ HELP
     exit 0
 }
 
-# pass_entry: the entry of a BORG_PASSCOMMAND that is `pass show ENTRY', else nothing
+# pass_entry: the entry of a BORG_PASSCOMMAND that is `pass show ENTRY', else nothing; ENTRY is the one word borg's
+# shlex reads, quotes and backslashes undone and nothing expanded; fails on any other text after `pass show'
 pass_entry() {
+    local s entry= c
     case "${BORG_PASSCOMMAND:-}" in
-        "pass show "*) eval "printf '%s\n' ${BORG_PASSCOMMAND#pass show }" ;;
+        "pass show "*) s=${BORG_PASSCOMMAND#pass show } ;;
+        *) return 0 ;;
     esac
+    while [ -n "$s" ]; do
+        c=${s:0:1} s=${s:1}
+        case "$c" in
+            [[:space:]]) [ -z "$entry" ] || break ;;
+            \\) [ -n "$s" ] || return 1; entry+=${s:0:1} s=${s:1} ;;
+            \') [[ "$s" == *\'* ]] || return 1; entry+=${s%%\'*} s=${s#*\'} ;;
+            \") while :; do
+                    [ -n "$s" ] || return 1
+                    c=${s:0:1} s=${s:1}
+                    case "$c" in
+                        \") break ;;
+                        \\) if [[ "$s" == [\"\\]* ]]; then c=${s:0:1} s=${s:1}; fi; entry+=$c ;;
+                        *) entry+=$c ;;
+                    esac
+                done ;;
+            *) entry+=$c ;;
+        esac
+    done
+    [ -n "$entry" ] && [[ "$s" =~ ^[[:space:]]*$ ]] || return 1
+    printf '%s\n' "$entry"
 }
 
 # read_new_passphrase: NEW_PASSPHRASE, BORG_NEW_PASSPHRASE when it is set,
@@ -50,7 +73,8 @@ run() {
         shift
     done
     enter_repository BORG_REPO
-    entry=$(pass_entry)
+    entry=$(pass_entry) ||
+        die "change-passphrase: BORG_PASSCOMMAND is pass show with other words than one entry; nothing changed."
     if [ "$DRY_RUN" = true ]; then
         say "would give $BORG_REPO a new passphrase${entry:+ and keep it in pass as $entry}"
         return 0

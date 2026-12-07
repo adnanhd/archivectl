@@ -965,6 +965,32 @@ def test_change_passphrase_changes_the_repository_and_its_pass_entry(sandbox: Sa
     assert sandbox.run("list", "archives").returncode != 0
 
 
+def test_change_passphrase_reads_the_pass_entry_as_borg_does_and_runs_nothing_in_it(sandbox: Sandbox) -> None:
+    """The entry of a BORG_PASSCOMMAND `pass show ENTRY' is the word borg's shlex reads: quotes and backslashes undone,
+    $( ), backquotes and globs kept as written; a command with another word is refused before anything changes."""
+    sandbox.initialise(None, TOOL, "init", "--no-pass")
+    sandbox.run_ok("store")
+    name = "odd/we ird $(touch${IFS}pwned) `touch pwned2` \"q\" it's * \\ \\x"
+    command = "pass show odd/\"we ird $(touch${IFS}pwned) `touch pwned2` \\\"q\\\" it's * \\\\ \\x\""
+    assert shlex.split(command) == ["pass", "show", name]
+    entry = sandbox.root / "pass" / f"{name}.gpg"
+    entry.parent.mkdir(parents=True)
+    entry.write_text("throwaway\n")
+    del sandbox.env["BORG_PASSPHRASE"]
+    sandbox.env["BORG_PASSCOMMAND"] = command
+    before = sandbox.state()
+    assert f"keep it in pass as {name}\n" in sandbox.run_ok("change-passphrase", "-n").stderr
+    sandbox.env["BORG_NEW_PASSPHRASE"] = "fresh"
+    sandbox.run_ok("change-passphrase")
+    assert entry.read_text() == "fresh\n" and not list(sandbox.root.rglob("pwned*"))
+    assert sorted(path.relative_to(sandbox.root / "pass") for path in (sandbox.root / "pass").rglob("*.gpg")) == [
+        Path(f"{name}.gpg")]
+    sandbox.env["BORG_PASSCOMMAND"] = f"pass show 'odd/x' {shlex.quote(name)}"
+    before = sandbox.state()
+    result = sandbox.run("change-passphrase")
+    assert result.returncode == 1 and "BORG_PASSCOMMAND" in result.stderr and sandbox.state() == before
+    assert entry.read_text() == "fresh\n"
+
 def test_change_passphrase_reads_the_new_one_twice_on_a_terminal(sandbox: Sandbox) -> None:
     sandbox.initialise(None, TOOL, "init", "--no-pass")
     sandbox.run_ok("store")
