@@ -383,7 +383,7 @@ def test_a_long_path_keeps_its_names_under_name_max(sandbox: Sandbox) -> None:
     sandbox.run_ok("store", cwd=directory)
     names = [path.name for path in sandbox.backups.iterdir()]
     names += [path.name for path in (sandbox.home / ".local/state/archivectl").iterdir()]
-    assert len(names) == 3 and max(len(os.fsencode(name)) for name in names) <= 255
+    assert len(names) == 4 and max(len(os.fsencode(name)) for name in names) <= 255
 
 
 MAKE_DIRECTORIES = {"BINDIR": "bin", "LIBDIR": f"lib/{TOOL.name}", "BASH_COMPLETIONS_DIR": "share/bash-completion/completions",

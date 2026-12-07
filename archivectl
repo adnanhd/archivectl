@@ -185,12 +185,26 @@ repository_exists() {
 }
 
 # enter_repository VAR...: enter_repo, export for borg the BORG_PASSCOMMAND
-# and BORG_RSH the configuration sets, and ask for the passphrase if borg would
+# and BORG_RSH the configuration sets, hold the repository, and ask for the
+# passphrase if borg would
 enter_repository() {
     enter_repo "$@"
     [ -z "${BORG_PASSCOMMAND:-}" ] || export BORG_PASSCOMMAND
     [ -z "${BORG_RSH:-}" ] || export BORG_RSH
+    hold_repository "$BORG_REPO"
     ask_passphrase
+}
+
+# hold_repository LOCATION: lock the repository LOCATION for this run alone
+# until it ends, by its lock_file, as borg keeps its own lock only while one
+# of its commands runs and gives up on it after a second; a run that waits
+# for another says so. A dry run, which makes no lock file, takes the lock
+# only when another run has made it.
+hold_repository() {
+    local lock
+    lock=$(lock_file "$1")
+    [ "${DRY_RUN:-false}" = false ] || [ -f "$lock" ] || return 0
+    hold "$lock" "$1" || die "cannot lock $1."
 }
 
 # ask_passphrase: with neither BORG_PASSPHRASE nor BORG_PASSCOMMAND set,

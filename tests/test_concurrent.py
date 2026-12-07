@@ -1,0 +1,151 @@
+"""archivectl runs at once give what the same runs give one after another: a run that needs the repository, the
+configuration or a directory another run holds waits for it, saying so, and fails on no lock of borg's."""
+from __future__ import annotations
+
+import shutil
+import subprocess
+import time
+from pathlib import Path
+from typing import Callable
+
+import pytest
+
+from conftest import CONFIG, Result, Sandbox, TOOL
+from test_archivectl import record_names, shim
+from test_logical import second_host
+
+# A gate in a shim: a run started with GATE=NAME stops there, marks that it
+# has, and goes on once the test opens the gate NAME.
+GATE = r'''
+gate() {
+    touch "$GATES/$GATE.reached"
+    while [ ! -e "$GATES/$GATE.open" ]; do [ -d "$GATES" ] || exit 1; sleep 0.05; done
+}
+'''
+
+
+def gates(box: Sandbox) -> Path:
+    path = box.root / "gates"
+    path.mkdir(exist_ok=True)
+    return path
+
+
+def start(box: Sandbox, *args: str, gate: str = "", cwd: Path | None = None,
+          env: dict[str, str] | None = None) -> subprocess.Popen[str]:
+    """TOOL with ARGS in CWD (src) and the variables ENV, started and left running; GATE names the gate it stops
+    at."""
+    env = dict(box.env, GATES=str(gates(box)), GATE=gate, **(env or {}))
+    return subprocess.Popen([str(TOOL), *args], cwd=cwd or box.source, env=env, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="surrogateescape")
+
+
+def finish(run: subprocess.Popen[str]) -> Result:
+    out, err = run.communicate(timeout=300)
+    return Result(run.returncode, out, err)
+
+
+def eventually(check: Callable[[], bool], timeout: float = 60) -> bool:
+    """Whether CHECK holds within TIMEOUT seconds."""
+    end = time.monotonic() + timeout
+    while not check():
+        if time.monotonic() > end:
+            return False
+        time.sleep(0.1)
+    return True
+
+
+def reached(box: Sandbox, name: str) -> bool:
+    return (gates(box) / f"{name}.reached").exists()
+
+
+def open_gate(box: Sandbox, name: str) -> None:
+    (gates(box) / f"{name}.open").touch()
+
+
+def settle(runs: list[subprocess.Popen[str]], seconds: float = 4) -> None:
+    """Wait until RUNS have ended, or SECONDS for those that wait for a lock."""
+    eventually(lambda: all(run.poll() is not None for run in runs), timeout=seconds)
+
+
+def waited(result: Result, what: str) -> bool:
+    return f"{TOOL.name}: waiting for {what}\n" in result.stderr
+
+
+def outcome(box: Sandbox, args: tuple[str, ...]) -> tuple[int, str]:
+    result = box.run(*args)
+    return result.returncode, result.stdout
+
+
+def readers_see_before_or_after(box: Sandbox, writer: list[str], gate: str, readers: list[list[str]],
+                                copies: int = 3) -> list[Result]:
+    """COPIES of each of READERS at once while WRITER stops at GATE: each exits and prints as it does before the
+    writer or after it. Their results."""
+    before = {tuple(args): outcome(box, tuple(args)) for args in readers}
+    writing = start(box, *writer, gate=gate)
+    assert eventually(lambda: reached(box, gate)), "the writer never reached its gate"
+    runs = [(tuple(args), start(box, *args)) for args in readers for _ in range(copies)]
+    settle([run for _, run in runs])
+    open_gate(box, gate)
+    written = finish(writing)
+    assert written.returncode == 0, written.stderr
+    after = {tuple(args): outcome(box, tuple(args)) for args in readers}
+    results = []
+    for args, run in runs:
+        result = finish(run)
+        assert (result.returncode, result.stdout) in (before[args], after[args]), (args, result)
+        results.append(result)
+    return results
+
+
+def borg_holds(box: Sandbox, command: str, gate: str) -> None:
+    """borg COMMAND, in a run started with GATE=GATE, first holds the repository's lock and stops there, as a long
+    borg COMMAND would hold it."""
+    real = shutil.which("borg")
+    shim(box, "borg", f'''if [ "$GATE:$1" = "{gate}:{command}" ]; then
+    for arg; do case "$arg" in *::*) repo=${{arg%%::*}} ;; esac; done
+    {real} with-lock "$repo" sh -c 'touch "$GATES/$GATE.reached"; while [ ! -e "$GATES/$GATE.open" ]; do [ -d "$GATES" ] || exit 1; sleep 0.05; done'
+fi
+exec {real} "$@"
+''')
+
+
+def test_readers_wait_for_a_store_and_print_what_it_left(sandbox: Sandbox) -> None:
+    """A store stops holding borg's lock, as a long borg create does; lists and statuses meanwhile wait for it,
+    saying so, and print what they print after it."""
+    sandbox.populate()
+    borg_holds(sandbox, "create", "store")
+    results = readers_see_before_or_after(sandbox, ["store"], "store",
+                                          [["list", "archives"], ["list"], ["status"]])
+    assert all(waited(result, sandbox.config_value("BORG_REPO")) for result in results)
+
+
+def test_stores_at_once_end_as_one_after_another(sandbox: Sandbox) -> None:
+    """The first of four stores stops holding borg's lock; the others wait for it, then store in turn."""
+    sandbox.initialise()
+    borg_holds(sandbox, "create", "store")
+    first = start(sandbox, "store", gate="store")
+    assert eventually(lambda: reached(sandbox, "store"))
+    others = [start(sandbox, "store") for _ in range(3)]
+    settle(others)
+    open_gate(sandbox, "store")
+    results = [finish(first)] + [finish(run) for run in others]
+    assert [result.returncode for result in results] == [0] * 4, [result.stderr for result in results]
+    assert sorted(int(record_names(result.stdout)[0]) for result in results) == [1, 2, 3, 4]
+    assert all(waited(result, sandbox.config_value("BORG_REPO")) for result in results[1:])
+
+
+@pytest.mark.xfail(strict=True, reason="the lock is this host's: a run on another host meets borg's own lock, "
+                                       "which gives up after a second")
+def test_stores_on_two_hosts_at_once_end_as_one_after_another(sandbox: Sandbox) -> None:
+    """A store on one host stops holding borg's lock; a store on another host, with a state directory of its own,
+    meanwhile waits for it."""
+    sandbox.initialise()
+    far = second_host(sandbox, "far")
+    borg_holds(sandbox, "create", "store")
+    first = start(sandbox, "store", gate="store")
+    assert eventually(lambda: reached(sandbox, "store"))
+    second = start(sandbox, "store", cwd=far, env={"XDG_STATE_HOME": str(sandbox.root / "far-state"),
+                                                   "ARCHIVECTL_HOST": "far"})
+    settle([second])
+    open_gate(sandbox, "store")
+    assert [finish(first).returncode, finish(second).returncode] == [0, 0]

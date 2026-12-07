@@ -163,6 +163,7 @@ written `__`. `ARCHIVECTL_HOST` names this host in archives and filters; by defa
 | --- | --- |
 | `<state directory>/<name>.log` | What every writing command did, readable by you only |
 | `$XDG_STATE_HOME/archivectl/<repo>.sequence` | The last archive number, `<repo>` being the repository written as `<name>` is |
+| `<state directory>/<repo>.lock` | The lock of the repository, which every command that reads or writes it holds |
 | `$XDG_STATE_HOME/archivectl/<repo>.index/<archive>.tsv` | The index entries of an archive; removing them is always safe |
 | `<cache directory>/<repo>.tsv` | The number and date of each archive, which `list archives --cached` prints and the completions offer |
 | `$PASSWORD_STORE_DIR/archivectl/<name>.gpg` | The passphrase, `~/.password-store` being the default store |
@@ -183,6 +184,14 @@ node_modules
 ```
 
 Without the file, `.cache`, `tmp` and `__pycache__` are left out. `store` and `restore` leave both files out.
+
+## Runs at once
+
+Runs may overlap, and give what the same runs give one after another. A command that reads or writes the
+repository holds its lock alone, as borg keeps its own lock only while one of its commands runs and gives up on
+it after a second; a run that has to wait for another says `archivectl: waiting for LOCATION` on stderr. A dry
+run takes the lock only when another run has made its file. The lock is this host's, so that runs on two hosts
+that share a repository still meet borg's own.
 
 ## Exit status
 
