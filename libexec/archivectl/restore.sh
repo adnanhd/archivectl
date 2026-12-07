@@ -70,7 +70,7 @@ targets() {
 
 # known PATH SHA: whether the index holds SHA for PATH
 known() {
-    LC_ALL=C awk -F '\t' -v p="$1" -v s="$2" '$1 "" == p "" && $6 "" == s "" { found = 1; exit } END { exit !found }' <<<"$ENTRIES"
+    P="$1" LC_ALL=C awk -F '\t' -v s="$2" '$1 "" == ENVIRON["P"] "" && $6 "" == s "" { found = 1; exit } END { exit !found }' <<<"$ENTRIES"
 }
 
 # extract_plan PLAN: extract each row of PLAN, "target<TAB>path<TAB>host

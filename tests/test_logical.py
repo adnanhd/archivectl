@@ -171,6 +171,34 @@ def test_hosts_that_read_as_one_number_are_two_hosts(sandbox: Sandbox, one: str,
     assert {row[1] for row in records(as_host(sandbox, one, "list", "--host", one).stdout)} == {one}
 
 
+@pytest.mark.parametrize("name", ["a\tb", "a\\b"])
+def test_restore_and_release_find_an_entry_whose_path_holds_an_escape(sandbox: Sandbox, name: str) -> None:
+    """A tab or a backslash in a name is \\t or \\\\ in the index; restore and release read that entry as it is written."""
+    sandbox.initialise()
+    write(sandbox.source / name, "one\n")
+    as_host(sandbox, "ha", "store")
+    write(sandbox.source / name, "two\n")
+    as_host(sandbox, "ha", "store")
+    target = sandbox.root / "out"
+    write(target / name, "one\n")
+    as_host(sandbox, "ha", "restore", "--to", str(target), name)
+    assert (target / name).read_text() == "two\n"  # one's content is in an archive of the path, so the newest replaces it
+    as_host(sandbox, "ha", "release", name)
+    assert not (sandbox.source / name).exists()
+
+
+@pytest.mark.parametrize(("name", "written"), [("a\tb", "a\\tb"), ("a\\b", "a\\\\b")])
+def test_a_lacking_path_next_to_a_name_holding_an_escape_gets_that_name(sandbox: Sandbox, name: str,
+                                                                        written: str) -> None:
+    """The hint weighs a path and its neighbours as the index writes them, \\t or \\\\ as two characters."""
+    sandbox.initialise()
+    write(sandbox.source / name, "one\n")
+    as_host(sandbox, "ha", "store")
+    result = as_host(sandbox, "ha", "list", name + "x", ok=False)
+    said = f"{TOOL.name}: the archive has no file at {written}x; did you mean {written}?\n"
+    assert (result.returncode, result.stdout, result.stderr) == (1, "", said)
+
+
 def test_list_restore_and_release_say_a_path_they_lack_and_act_on_the_others(sandbox: Sandbox) -> None:
     sandbox.populate()
     listed = sandbox.run_ok("list", "a.txt").stdout
