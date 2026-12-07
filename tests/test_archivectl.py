@@ -5,6 +5,7 @@ remote repositories work as local ones, and the help and completions say
 what the code does."""
 from __future__ import annotations
 
+import json
 import os
 import pty
 import re
@@ -1001,6 +1002,25 @@ def test_change_passphrase_reads_the_new_one_twice_on_a_terminal(sandbox: Sandbo
     result = sandbox.run("change-passphrase")
     assert result.returncode == 1 and "BORG_NEW_PASSPHRASE" in result.stderr
 
+
+def test_store_within_leaves_out_the_exclude_paths_as_written_and_takes_any_file_name(sandbox: Sandbox) -> None:
+    """With STORE_WITHIN, an EXCLUDE path holding glob characters leaves out that path alone, as borg's pp: does
+    without it, and a file whose name holds a newline, a backslash or a glob character is stored whole."""
+    sandbox.initialise()
+    names = ("skip[1]/f", "skip1/f", "a*b/f", "aXb/f", "new\nline.txt", "back\\slash?.txt")
+    for name in names:
+        (sandbox.source / name).parent.mkdir(parents=True, exist_ok=True)
+        (sandbox.source / name).write_text("x\n")
+    sandbox.run_ok("exclude", "skip[1]", "a*b")
+    stored = []
+    for within in ("", "STORE_WITHIN=1\n"):
+        with (sandbox.source / CONFIG).open("a") as config:
+            config.write(within)
+        sandbox.run_ok("store")
+        listed = subprocess.run(["borg", "list", "--json-lines", f"{sandbox.repository()}::" + archive_names(sandbox)[-1]],
+                                env=sandbox.env, capture_output=True, text=True, check=True).stdout
+        stored.append({json.loads(line)["path"] for line in listed.splitlines()} & {*names})
+    assert stored == [{"skip1/f", "aXb/f", "new\nline.txt", "back\\slash?.txt"}] * 2, stored
 
 def test_the_ignore_file_reads_as_gitignore_does(sandbox: Sandbox) -> None:
     sandbox.initialise()

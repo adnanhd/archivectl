@@ -96,16 +96,24 @@ manifest_params() {
     EXCLUDE_PARAMS=("${first[@]}" "${EXCLUDE_PARAMS[@]}")
 }
 
+# literal TEXT: TEXT as a find -path pattern that matches only TEXT
+literal() {
+    local out='' c i
+    for ((i = 0; i < ${#1}; i++)); do c=${1:i:1}; case "$c" in '\' | '*' | '?' | '[') out+='\' ;; esac; out+=$c; done
+    printf '%s' "$out"
+}
+
 # within_source: SOURCE_ARGS and SOURCE_INPUT for borg create, the included
-# paths, or with STORE_WITHIN only the files changed within that many days
+# paths, or with STORE_WITHIN only the files changed within that many days,
+# NUL-ended, so any file name reaches borg whole
 within_source() {
     SOURCE_ARGS=("${INCLUDE_PATHS[@]}") SOURCE_INPUT=/dev/null
     [ -n "${STORE_WITHIN:-}" ] || return 0
     [[ "$STORE_WITHIN" =~ ^[0-9]+$ ]] || die "$CONFIG: STORE_WITHIN=$STORE_WITHIN is not a number of days." $EXIT_CONFIG_ERROR
     local path
     local -a starts=() prune=(-name .archivectl -o -name .archivectlignore)
-    for path in "${EXCLUDE[@]}"; do
-        if [[ "$path" == /* ]]; then prune+=(-o -path "$path"); else prune+=(-o -path "./${path#./}"); fi
+    for path in "${EXCLUDE[@]}"; do  # each the path borg's pp: leaves out, matched as written
+        if [[ "$path" == /* ]]; then prune+=(-o -path "$(literal "$path")"); else prune+=(-o -path "./$(literal "${path#./}")"); fi
     done
     for path in "${INCLUDE_PATHS[@]}"; do
         if [ "$path" = . ] || [[ "$path" == /* ]]; then starts+=("$path"); else starts+=("./${path#./}"); fi
@@ -113,8 +121,8 @@ within_source() {
     SOURCE_INPUT=$(mktemp)
     trap 'rm -f "$SOURCE_INPUT"' EXIT
     ( cd -- "$SOURCE_DIR" && find "${starts[@]}" \( "${prune[@]}" \) -prune -o \
-        \( -type f -o -type l \) -mtime "-$STORE_WITHIN" -print ) | sed 's#^\./##' >"$SOURCE_INPUT"
-    SOURCE_ARGS=(--paths-from-stdin)
+        \( -type f -o -type l \) -mtime "-$STORE_WITHIN" -print0 ) | sed -z 's#^\./##' >"$SOURCE_INPUT"
+    SOURCE_ARGS=(--paths-from-stdin --paths-delimiter '\0')
 }
 
 # is_warning STATUS: whether STATUS is one of borg's warnings, 1 or 100 to 127
