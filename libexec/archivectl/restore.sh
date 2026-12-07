@@ -48,6 +48,8 @@ run() {
     read_paths "$cwd" "${FILTER_ARGS[@]}"
     [ "$PIPED" = false ] || [ -n "$PATHS" ] || return 0
     TARGET="${TARGET:-$(realpath -m -- "$REPO_ROOT/$SOURCE_DIR")}"
+    # one run writes the target at a time, and no store reads it meanwhile
+    if [ "$DRY_RUN" = true ]; then hold_tree "$TARGET" read; else hold_tree "$TARGET"; fi
     ENTRIES=$(index_entries)
     if [ "$PIPED" = false ] && [ -n "$PATHS" ]; then
         # a path under which the index has no file is said, and the others are restored
@@ -75,7 +77,8 @@ known() {
 
 # extract_plan PLAN: extract each row of PLAN, "target<TAB>path<TAB>host
 # <TAB>archive<TAB>mtime<TAB>size<TAB>sha256", into TARGET, an archive at
-# a time, into a scratch directory there first
+# a time, into a scratch directory there first, from which each file moves
+# in whole
 extract_plan() {
     local target path host archive mtime size sha file here archives name
     local -a wanted
@@ -112,7 +115,7 @@ extract_plan() {
             file="$TARGET/$(raw "$target")"
             [ ! -f "$file" ] || [ "$(sha256sum <"$file" | cut -c1-64)" != "$sha" ] || continue
             mkdir -p -- "$(dirname -- "$file")"
-            cp -p -- "$scratch/$name/$(raw "$path")" "$file"
+            mv -fT -- "$scratch/$name/$(raw "$path")" "$file"
             say "restored $(raw "$target") from archive $archive of $host"
         done <<<"$1"
     done

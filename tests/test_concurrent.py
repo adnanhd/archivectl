@@ -189,3 +189,50 @@ def test_inits_of_one_source_at_once_end_as_one_after_another(sandbox: Sandbox) 
     sandbox.borg("config", str(sandbox.repository()), "max_segment_size", "1048576")
     del sandbox.env["BORG_PASSPHRASE"]
     sandbox.run_ok("store")
+
+
+def archive_name(box: Sandbox, number: str) -> str:
+    """The name of archive NUMBER of the repository of src."""
+    names = subprocess.run(["borg", "list", "--short", str(box.repository())], env=box.env, capture_output=True,
+                           text=True, check=True).stdout.split()
+    return next(name for name in names if name.startswith(f"{number}_"))
+
+
+def contents(box: Sandbox, number: str, paths: tuple[str, ...]) -> tuple[str | None, ...]:
+    """What archive NUMBER of the repository of src holds at each of PATHS, None where it holds nothing."""
+    repository, name = box.repository(), archive_name(box, number)
+    held = []
+    for path in paths:
+        result = subprocess.run(["borg", "extract", "--stdout", f"{repository}::{name}", path], env=box.env,
+                                cwd=box.source, capture_output=True, text=True)
+        held.append(result.stdout if result.returncode == 0 else None)
+    return tuple(held)
+
+
+def test_stores_during_a_restore_into_their_source_store_it_before_or_after(sandbox: Sandbox) -> None:
+    """A restore from the repository of another source into src stops with x/f written and y/g not; four stores of
+    src meanwhile wait for it, then store x/f and y/g both, and no scratch file of the restore."""
+    other = sandbox.root / "other"
+    for path in ("x/f", "y/g"):
+        (other / path).parent.mkdir(parents=True)
+        (other / path).write_text(f"{path}\n")
+    sandbox.initialise(other)
+    sandbox.run_ok("store", cwd=other)
+    sandbox.initialise()
+    shim(sandbox, "mkdir", GATE + f'case "$GATE:$*" in half:*/src/y) gate ;; esac\n'
+                           f'exec {shutil.which("mkdir")} "$@"\n')
+    restoring = start(sandbox, "restore", "--to", str(sandbox.source), gate="half", cwd=other)
+    assert eventually(lambda: reached(sandbox, "half"))
+    stores = [start(sandbox, "store") for _ in range(4)]
+    settle(stores)
+    open_gate(sandbox, "half")
+    assert finish(restoring).returncode == 0
+    results = [finish(run) for run in stores]
+    assert [result.returncode for result in results] == [0] * 4, [result.stderr for result in results]
+    for result in results:
+        number = record_names(result.stdout)[0]
+        assert contents(sandbox, number, ("x/f", "y/g")) == ("x/f\n", "y/g\n")
+        listed = subprocess.run(["borg", "list", "--short", f"{sandbox.repository()}::{archive_name(sandbox, number)}"],
+                                env=sandbox.env, capture_output=True, text=True, check=True).stdout
+        assert ".archivectl-restore." not in listed, listed
+    assert any(waited(result, str(sandbox.source)) for result in results)

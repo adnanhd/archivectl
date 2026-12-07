@@ -196,6 +196,11 @@ that share a repository still meet borg's own.
 `include`, `exclude` and `init` rewrite `.archivectl` under a lock in the state directory named by its path: none
 loses a line another wrote, and of two inits of one source the second finds the first's file.
 
+`restore` writes its target alone, under a lock in the state directory named by the target's path, which
+`store` takes shared for the source it reads and `release` alone for the files it deletes; `list` and the dry
+runs read under it once a run has made it. Each restored file moves in whole from the scratch directory
+`.archivectl-restore.*` in the target, which `store` and `release` leave out.
+
 ## Exit status
 
 `0` on success, also when there was nothing to do. `1` on an error: no backup source here, a passphrase needed with

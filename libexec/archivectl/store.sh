@@ -45,6 +45,8 @@ run() {
     done
     units borg "$human"
     enter_repository SOURCE_DIR BORG_REPO
+    # no restore writes the source while it is read
+    if [ "$DRY_RUN" = true ]; then hold_tree "$SOURCE_DIR" read; else hold_tree "$SOURCE_DIR" shared; fi
     this_host
     build_exclude_params borg
     manifest_params
@@ -89,7 +91,7 @@ manifest_params() {
     for path in "${EXCLUDE[@]}"; do
         first+=(--exclude "pp:$path")
     done
-    first+=(--exclude 're:(^|/)\.archivectl(ignore)?$')
+    first+=(--exclude 're:(^|/)\.archivectl(ignore)?$' --exclude 're:(^|/)\.archivectl-restore\.[^/]*$')
     for path in "${outside[@]}"; do
         first+=(--pattern "+pp:$path")
     done
@@ -111,7 +113,7 @@ within_source() {
     [ -n "${STORE_WITHIN:-}" ] || return 0
     [[ "$STORE_WITHIN" =~ ^[0-9]+$ ]] || die "$CONFIG: STORE_WITHIN=$STORE_WITHIN is not a number of days." $EXIT_CONFIG_ERROR
     local path
-    local -a starts=() prune=(-name .archivectl -o -name .archivectlignore)
+    local -a starts=() prune=(-name .archivectl -o -name .archivectlignore -o -name '.archivectl-restore.*')
     for path in "${EXCLUDE[@]}"; do  # each the path borg's pp: leaves out, matched as written
         if [[ "$path" == /* ]]; then prune+=(-o -path "$(literal "$path")"); else prune+=(-o -path "./$(literal "${path#./}")"); fi
     done

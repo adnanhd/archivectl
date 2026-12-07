@@ -95,6 +95,8 @@ run() {
     units borg "$HUMAN"
     parse_filter_options "$@"
     enter_repository SOURCE_DIR BORG_REPO
+    # the files here are read when no restore writes them
+    hold_tree "$SOURCE_DIR" read
     this_host
     PATHS=""
     [ ${#FILTER_ARGS[@]} -eq 0 ] || PATHS=$(source_paths "$cwd" "${FILTER_ARGS[@]}")

@@ -36,6 +36,8 @@ run() {
     set -- "${rest[@]}"
     parse_filter_options "$@"
     enter_repository SOURCE_DIR BORG_REPO
+    # no restore writes the source, and no store reads it, while files go
+    if [ "$DRY_RUN" = true ]; then hold_tree "$SOURCE_DIR" read; else hold_tree "$SOURCE_DIR"; fi
     this_host
     read_paths "$cwd" "${FILTER_ARGS[@]}"
     ENTRIES=$(index_entries)
@@ -79,8 +81,9 @@ run() {
 }
 
 # local_files: the regular files of the source, relative to it, as esc
-# writes them, but the configuration and ignore files
+# writes them, but the configuration and ignore files and what a restore
+# extracts into its scratch directory
 local_files() {
-    ( cd -- "$REPO_ROOT/$SOURCE_DIR" && find . -type f -print0 ) |
+    ( cd -- "$REPO_ROOT/$SOURCE_DIR" && find . -name '.archivectl-restore.*' -prune -o -type f -print0 ) |
         LC_ALL=C awk -v RS='\0' "$AWK_ESCAPE"'{ sub(/^\.\//, ""); if ($0 !~ /(^|\/)\.archivectl(ignore)?$/) print esc($0) }'
 }
