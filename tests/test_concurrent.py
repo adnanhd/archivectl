@@ -2,7 +2,10 @@
 configuration or a directory another run holds waits for it, saying so, and fails on no lock of borg's."""
 from __future__ import annotations
 
+import os
+import shlex
 import shutil
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -41,6 +44,22 @@ def start(box: Sandbox, *args: str, gate: str = "", cwd: Path | None = None,
 
 def finish(run: subprocess.Popen[str]) -> Result:
     out, err = run.communicate(timeout=300)
+    return Result(run.returncode, out, err)
+
+
+def piped(box: Sandbox, feed: str, verb: str, timeout: float = 60) -> Result | None:
+    """TOOL FEED piped into TOOL VERB in src, in a process group of their own; None, the group killed, if they
+    have not ended within TIMEOUT seconds."""
+    tool = shlex.quote(str(TOOL))
+    run = subprocess.Popen(["bash", "-c", f"set -o pipefail; {tool} {feed} | {tool} {verb}"], cwd=box.source,
+                           env=box.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                           text=True, errors="surrogateescape", start_new_session=True)
+    try:
+        out, err = run.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        os.killpg(run.pid, signal.SIGKILL)
+        run.communicate()
+        return None
     return Result(run.returncode, out, err)
 
 
@@ -236,3 +255,25 @@ def test_stores_during_a_restore_into_their_source_store_it_before_or_after(sand
                                 env=sandbox.env, capture_output=True, text=True, check=True).stdout
         assert ".archivectl-restore." not in listed, listed
     assert any(waited(result, str(sandbox.source)) for result in results)
+
+
+def test_a_verb_reads_what_a_list_pipes_in_before_it_waits_for_the_locks_the_list_holds(sandbox: Sandbox) -> None:
+    """A list writes more than a pipe holds while it holds the repository, and the verb it feeds ends all the same."""
+    many = sandbox.source / "many"
+    many.mkdir()
+    for n in range(400):
+        (many / f"{n:03d}-{'x' * 200}").write_text(f"{n}\n")
+    sandbox.initialise()
+    for n in range(3):
+        sandbox.run_ok("store", "-m", f"{n} {'y' * 30000}")
+    hung = []
+    for feed, verb in [("list", "restore -n"), ("list entries", "restore -n"), ("list", "restore"),
+                       ("list", "release -n"), ("list entries", "release -n"), ("list archives", "delete -n"),
+                       ("list", "release")]:
+        result = piped(sandbox, feed, verb)
+        if result is None:
+            hung.append(f"{feed} | {verb}")
+        else:
+            assert result.returncode == 0, f"{feed} | {verb}: {result.stderr}"
+    assert not hung, f"these pipes did not end: {hung}"
+    assert not list(many.iterdir())

@@ -35,11 +35,12 @@ run() {
     done
     set -- "${rest[@]}"
     parse_filter_options "$@"
+    read_paths "${FILTER_ARGS[@]}"
     enter_repository SOURCE_DIR BORG_REPO
     # no restore writes the source, and no store reads it, while files go
     if [ "$DRY_RUN" = true ]; then hold_tree "$SOURCE_DIR" read; else hold_tree "$SOURCE_DIR"; fi
     this_host
-    read_paths "$cwd" "${FILTER_ARGS[@]}"
+    [ ${#FILTER_ARGS[@]} -eq 0 ] || PATHS=$(source_paths "$cwd" "${FILTER_ARGS[@]}")
     ENTRIES=$(index_entries)
     if [ -n "$PATHS" ]; then
         files=$(local_files)

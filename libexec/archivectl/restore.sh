@@ -43,9 +43,10 @@ run() {
     done
     set -- "${rest[@]}"
     parse_filter_options "$@"
+    read_paths "${FILTER_ARGS[@]}"
     enter_repository SOURCE_DIR BORG_REPO
     this_host
-    read_paths "$cwd" "${FILTER_ARGS[@]}"
+    [ ${#FILTER_ARGS[@]} -eq 0 ] || PATHS=$(source_paths "$cwd" "${FILTER_ARGS[@]}")
     [ "$PIPED" = false ] || [ -n "$PATHS" ] || return 0
     TARGET="${TARGET:-$(realpath -m -- "$REPO_ROOT/$SOURCE_DIR")}"
     # one run writes the target at a time, and no store reads it meanwhile

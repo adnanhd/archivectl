@@ -201,6 +201,9 @@ loses a line another wrote, and of two inits of one source the second finds the 
 runs read under it once a run has made it. Each restored file moves in whole from the scratch directory
 `.archivectl-restore.*` in the target, which `store` and `release` leave out.
 
+`restore`, `release` and `delete` read what is piped in before they take a lock, which the `list` that writes it
+holds until it ends: `archivectl list | archivectl release` ends however much `list` writes.
+
 ## Exit status
 
 `0` on success, also when there was nothing to do. `1` on an error: no backup source here, a passphrase needed with

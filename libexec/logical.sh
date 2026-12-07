@@ -203,17 +203,15 @@ source_paths() {
     done
 }
 
-# read_paths CWD PATH...: PATHS, the paths given, or else the first field of
-# every line on stdin, as list prints them; given and piped in together
-# ends the run with status 2
+# read_paths PATH...: with no PATH, PATHS, the first field of every line on
+# stdin, as list prints them, read before any lock, which the list writing
+# them holds until it ends; PATH given and piped in together end the run
+# with status 2
 read_paths() {
-    local cwd="$1"
-    shift
     PATHS=""
     if [ $# -gt 0 ]; then
         [ ! -p /dev/stdin ] && [ ! -f /dev/stdin ] ||
             die "$PROGRESS takes paths as arguments or on standard input, not both." $EXIT_INVALID_ARGS
-        PATHS=$(source_paths "$cwd" "$@")
     elif [ -p /dev/stdin ] || [ -f /dev/stdin ]; then
         PATHS=$(cut -f1 | awk 'NF && !seen[$0]++')
         PIPED=true
