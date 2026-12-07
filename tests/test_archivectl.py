@@ -354,7 +354,7 @@ def test_the_log_is_private_and_holds_no_borg_output(sandbox: Sandbox) -> None:
     logs = list(directory.glob("*.log"))
     text = logs[0].read_text()
     assert "throwaway" not in text and "Archive fingerprint" not in text
-    assert all(line.split(" ", 1)[1].startswith(("initialised ", "kept the passphrase in pass ", "stored "))
+    assert all(re.match(r"\S+ \[\d+\] (initialised|kept the passphrase in pass|stored) ", line)
                for line in text.splitlines())
 
 
