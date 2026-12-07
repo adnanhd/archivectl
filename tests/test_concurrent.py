@@ -149,3 +149,43 @@ def test_stores_on_two_hosts_at_once_end_as_one_after_another(sandbox: Sandbox) 
     settle([second])
     open_gate(sandbox, "store")
     assert [finish(first).returncode, finish(second).returncode] == [0, 0]
+
+
+def test_includes_and_excludes_at_once_keep_every_line(sandbox: Sandbox) -> None:
+    """The first of four includes and excludes stops before it moves its new configuration in place; the others
+    wait for it, and the configuration keeps the line of each."""
+    sandbox.initialise()
+    for name in "pqrs":
+        (sandbox.source / name).write_text(f"{name}\n")
+    shim(sandbox, "mv", GATE + f'case "$GATE:$*" in manifest:*.archivectl.*) gate ;; esac\n'
+                        f'exec {shutil.which("mv")} "$@"\n')
+    first = start(sandbox, "include", "p", gate="manifest")
+    assert eventually(lambda: reached(sandbox, "manifest"))
+    others = [start(sandbox, "include", "q"), start(sandbox, "exclude", "r"), start(sandbox, "include", "s")]
+    settle(others)
+    open_gate(sandbox, "manifest")
+    results = [finish(first)] + [finish(run) for run in others]
+    assert [result.returncode for result in results] == [0] * 4
+    lines = (sandbox.source / CONFIG).read_text().splitlines()
+    assert {"INCLUDE+=(p)", "INCLUDE+=(q)", "EXCLUDE+=(r)", "INCLUDE+=(s)"} <= set(lines), lines
+    assert all(waited(result, str(sandbox.source / CONFIG)) for result in results[1:])
+
+
+def test_inits_of_one_source_at_once_end_as_one_after_another(sandbox: Sandbox) -> None:
+    """The first of four inits of src stops before borg init; the others wait for it, then find src a source
+    already, and the passphrase stays in pass."""
+    real = shutil.which("borg")
+    shim(sandbox, "borg", GATE + f'case "$GATE:$1" in init:init) gate ;; esac\nexec {real} "$@"\n')
+    first = start(sandbox, "init", gate="init")
+    assert eventually(lambda: reached(sandbox, "init"))
+    others = [start(sandbox, "init") for _ in range(3)]
+    settle(others)
+    open_gate(sandbox, "init")
+    results = [finish(first)] + [finish(run) for run in others]
+    assert [result.returncode for result in results] == [0] * 4, [result.stderr for result in results]
+    assert "initialised" in results[0].stderr
+    for result in results[1:]:
+        assert f"holds a {CONFIG} already" in result.stderr and waited(result, str(sandbox.source / CONFIG))
+    sandbox.borg("config", str(sandbox.repository()), "max_segment_size", "1048576")
+    del sandbox.env["BORG_PASSPHRASE"]
+    sandbox.run_ok("store")

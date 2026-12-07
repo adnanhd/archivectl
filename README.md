@@ -193,6 +193,9 @@ it after a second; a run that has to wait for another says `archivectl: waiting 
 run takes the lock only when another run has made its file. The lock is this host's, so that runs on two hosts
 that share a repository still meet borg's own.
 
+`include`, `exclude` and `init` rewrite `.archivectl` under a lock in the state directory named by its path: none
+loses a line another wrote, and of two inits of one source the second finds the first's file.
+
 ## Exit status
 
 `0` on success, also when there was nothing to do. `1` on an error: no backup source here, a passphrase needed with

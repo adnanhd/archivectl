@@ -357,6 +357,7 @@ set_manifest() {
     local add="$1" drop="$2" cwd="$3" path line other tmp
     shift 3
     [ $# -gt 0 ] || return 0
+    [ "$DRY_RUN" = true ] || hold_config
     while IFS= read -r path; do
         path=$(raw "$path")
         line=$(printf '%s+=(%q)' "$add" "$path")

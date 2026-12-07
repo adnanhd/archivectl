@@ -207,6 +207,13 @@ hold_repository() {
     hold "$lock" "$1" || die "cannot lock $1."
 }
 
+# hold_config: lock REPO_ROOT/CONFIG for this run alone until it ends, by
+# its lock_file, so that of runs that rewrite it at once none loses what
+# another wrote, and of two inits the second finds the first's
+hold_config() {
+    hold "$(lock_file "$REPO_ROOT/$CONFIG")" "$REPO_ROOT/$CONFIG" || die "cannot lock $REPO_ROOT/$CONFIG."
+}
+
 # ask_passphrase: with neither BORG_PASSPHRASE nor BORG_PASSCOMMAND set,
 # READ_PASSPHRASE for every borg call of this run, so that borg asks for
 # nothing: read once from the terminal when the repository needs one, else

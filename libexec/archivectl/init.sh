@@ -49,6 +49,7 @@ run() {
         return
     fi
     entry="$PROG/$(safe_name "$REPO_ROOT")"
+    [ "$DRY_RUN" = true ] || hold_config
     if [ -f "$REPO_ROOT/$CONFIG" ]; then
         say "$REPO_ROOT holds a $CONFIG already."
         return 0
@@ -80,6 +81,7 @@ repository_for() {
 initialise_source() {
     local exists=false passcommand=""
     local -a settings
+    hold_repository "$repo"
     if repository_exists "$repo"; then
         exists=true
     fi
@@ -128,6 +130,7 @@ store_passphrase() {
         die "no $CONFIG in ${path:-the current directory} or its parents."
     entry="$PROG/$(safe_name "$REPO_ROOT")"
     cd "$REPO_ROOT"
+    [ "$DRY_RUN" = true ] || hold_config
     require_config "$CONFIG" BORG_REPO
     if grep -q '^BORG_PASSCOMMAND=' "$CONFIG"; then
         say "$REPO_ROOT/$CONFIG sets BORG_PASSCOMMAND already."
@@ -139,6 +142,7 @@ store_passphrase() {
         return 0
     fi
     open_log
+    hold_repository "$BORG_REPO"
     read_passphrase "$BORG_REPO"
     check_passphrase "$BORG_REPO"
     keep_passphrase
