@@ -517,6 +517,30 @@ def completion_sandbox(box: Sandbox) -> list[str]:
     return box.run_ok("list", "archives").stdout.splitlines()
 
 
+HOSTILE = ["$(touch${IFS}pwned)", "x$HOME", "y*", "w\\v", "a b", "[z"]  # what compgen -W would run, expand or split
+
+
+def test_the_completions_offer_records_as_written_and_read_a_tilde_as_home_as_written(sandbox: Sandbox) -> None:
+    """The first fields of the records the tool prints are offered as printed, by literal prefix: none runs,
+    expands, splits or globs; ~ in -C DIR is HOME with its &, backslash and $1."""
+    home, fake = sandbox.root / "ho&me \\ $1", sandbox.root / "fake"
+    (home / "src").mkdir(parents=True)
+    fake.mkdir()
+    (fake / TOOL.name).write_text(f'#!/bin/bash\nprintf "%s\\n" "$@" >>{shlex.quote(str(fake / "args"))}\n'
+                                  f'printf "%s\\t2026-01-01 12:00:00\\n" {" ".join(shlex.quote(h) for h in HOSTILE)}\n')
+    (fake / TOOL.name).chmod(0o755)
+    (sandbox.source / "yes").write_text("")  # what y* globs to there
+    sandbox.env.update(PATH=f"{fake}:{sandbox.env['PATH']}", HOME=str(home))
+    assert bash_completion(sandbox, f"{TOOL.name} delete ") == sorted(HOSTILE)
+    assert bash_completion(sandbox, f"{TOOL.name} delete x") == ["x$HOME"]
+    assert bash_completion(sandbox, f"{TOOL.name} delete [") == ["[z"]
+    assert sorted(path.name for path in sandbox.source.iterdir() if path.name in ("pwned", "yes")) == ["yes"]
+    for complete in (bash_completion, fish_completion):
+        (fake / "args").unlink()
+        complete(sandbox, f"{TOOL.name} -C ~/src delete ")
+        assert (fake / "args").read_text().startswith(f"-C\n{home / 'src'}\n"), complete.__name__
+
+
 def test_bash_completes_the_cached_archive_numbers_the_kinds_directories_and_files(sandbox: Sandbox) -> None:
     numbers = sorted(record.split("\t")[0] for record in completion_sandbox(sandbox))
     directories = ["fresh", "inner", "plain"]

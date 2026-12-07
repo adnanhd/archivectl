@@ -34,7 +34,10 @@ function __archivectl_records
     set -l dir .
     set -l tokens (commandline -opc)
     for i in (seq 2 (math (count $tokens) - 1))
-        test "$tokens[$i]" = -C; and set dir (string replace -r '^~' -- $HOME $tokens[(math $i + 1)])
+        if test "$tokens[$i]" = -C  # ~ as HOME, which no replacement reads
+            set dir $tokens[(math $i + 1)]
+            string match -q -- '~*' $dir; and set dir $HOME(string sub -s 2 -- $dir)
+        end
     end
     command archivectl -C $dir $argv </dev/null 2>/dev/null | cut -f1,2
 end
