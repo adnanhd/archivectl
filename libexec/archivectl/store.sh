@@ -122,6 +122,10 @@ within_source() {
     trap 'rm -f "$SOURCE_INPUT"' EXIT
     ( cd -- "$SOURCE_DIR" && find "${starts[@]}" \( "${prune[@]}" \) -prune -o \
         \( -type f -o -type l \) -mtime "-$STORE_WITHIN" -print0 ) | sed -z 's#^\./##' >"$SOURCE_INPUT"
+    # borg reads --paths-from-stdin with universal newlines, so a carriage return in a name would reach it as a newline
+    local cr
+    cr=$(LC_ALL=C grep -z -m1 $'\r' "$SOURCE_INPUT" | tr -d '\0') || true
+    [ -z "$cr" ] || die "STORE_WITHIN gives borg the files by name, and borg reads the carriage return in $(escaped "$cr") as a newline; rename it, or unset STORE_WITHIN."
     SOURCE_ARGS=(--paths-from-stdin --paths-delimiter '\0')
 }
 

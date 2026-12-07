@@ -82,6 +82,8 @@ stores only the files changed within that many days, as
 .B find \-mtime
 finds them, and does not read
 .IR .archivectlignore .
+It refuses a changed file whose name holds a carriage return, which
+borg would read as a newline.
 .PP
 When no directory at or above the current one holds the file, the
 command ends with status 1; a file that leaves a required variable empty

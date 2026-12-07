@@ -1022,6 +1022,24 @@ def test_store_within_leaves_out_the_exclude_paths_as_written_and_takes_any_file
         stored.append({json.loads(line)["path"] for line in listed.splitlines()} & {*names})
     assert stored == [{"skip1/f", "aXb/f", "new\nline.txt", "back\\slash?.txt"}] * 2, stored
 
+def test_store_within_refuses_a_file_name_holding_a_carriage_return(sandbox: Sandbox) -> None:
+    """borg reads --paths-from-stdin with universal newlines, so a carriage return in a name would reach it as a
+    newline: with STORE_WITHIN, store names such a file and stores nothing; without it, borg walks the tree and keeps
+    the name."""
+    sandbox.initialise()
+    name = "cr\rname.txt"
+    (sandbox.source / name).write_text("x\n")
+    plain = (sandbox.source / CONFIG).read_text()
+    (sandbox.source / CONFIG).write_text(plain + "STORE_WITHIN=1\n")
+    result = sandbox.run("store")
+    assert result.returncode != 0 and "cr\\rname.txt" in result.stderr and "carriage return" in result.stderr, result
+    assert archive_names(sandbox) == []
+    (sandbox.source / CONFIG).write_text(plain)
+    sandbox.run_ok("store")
+    listed = subprocess.run(["borg", "list", "--json-lines", f"{sandbox.repository()}::" + archive_names(sandbox)[-1]],
+                            env=sandbox.env, capture_output=True, text=True, check=True).stdout
+    assert name in {json.loads(line)["path"] for line in listed.splitlines()}
+
 def test_the_ignore_file_reads_as_gitignore_does(sandbox: Sandbox) -> None:
     sandbox.initialise()
     for name in ("skip.txt", "plain/skip.txt", "top/f.txt", "plain/top/f.txt", "tmp/f.txt", "plain/tmp/f.txt"):
