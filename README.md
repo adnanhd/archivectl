@@ -66,7 +66,7 @@ archivectl list archives --older 90 | archivectl delete -n    # the archives old
 | `status [--human-readable]` | One record of the source here: source, repository, number of archives, number and date of the newest, bytes it takes |
 | `delete [-n] [ID...]` | Delete the archives named, or else those whose ids begin the lines on stdin |
 | `prune [-n] [--keep-within I]` | Delete the archives older than I, a borg interval such as `30d`, else `KEEP_WITHIN`, else `10y` |
-| `check` | Check the repository with `borg check`; the status is borg's |
+| `check [-n] [--max-duration SECONDS]` | Check the repository with `borg check`; the status is borg's. With `--max-duration`, a partial check of the repository alone, for at most that many seconds, which the next run goes on from |
 | `export-key [--paper]` | Print the key of the repository, for a copy kept away from it; `--paper` for typing it back by hand |
 | `change-passphrase [-n]` | Give the repository a new passphrase, typed twice or `BORG_NEW_PASSPHRASE`, also in the pass entry |
 

@@ -252,9 +252,17 @@ List what borg would prune and delete nothing.
 \fB\-\-keep\-within\fR <i>
 A borg interval, as 30d; else \%KEEP_WITHIN, else 10y.
 .PD
-.SS "archivectl check"
+.SS "archivectl check [\-n] [\-\-max\-duration <seconds>]"
 .PP
 Check the repository with borg check; the status is borg's.
+.PD 0
+.TP 24n
+\fB\-n\fR, \fB\-\-dry\-run\fR
+Print the borg command and run nothing.
+.TP 24n
+\fB\-\-max\-duration\fR <seconds>
+Check only the repository, for at most that long; the next run goes on from where this one stopped.
+.PD
 .SS "archivectl export\-key [\-\-paper]"
 .PP
 Print the key of the source's repository, for a copy kept away from it.
