@@ -85,7 +85,7 @@ usage: archivectl [-C <dir>] <command> [<options>]
   status                        print the source and its repository
   delete [-n] [<id>...]         delete the archives named or piped in
   prune [-n] [--keep-within <i>]  delete archives older than KEEP_WITHIN (10y)
-  check                         check the repository with borg check
+  check [-n] [--max-duration <s>]  check the repository with borg check
   export-key [--paper]          print the key of the repository
   change-passphrase [-n]        give the repository a new passphrase
 

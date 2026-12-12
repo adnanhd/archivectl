@@ -7,7 +7,7 @@ function __archivectl_words
     for word in (commandline -opc)[2..]
         if test $skip = 1
             set skip 0
-        else if contains -- $word --except-last --first --host --keep-within --last --max --message --newer --older --repo --to --within -C -m
+        else if contains -- $word --except-last --first --host --keep-within --last --max --max-duration --message --newer --older --repo --to --within -C -m
             set skip 1
         else if not string match -q -- '-*' $word
             echo $word
@@ -124,6 +124,8 @@ complete -c archivectl -n '__archivectl_at delete 0 more' -a '(__archivectl_reco
 complete -c archivectl -n '__archivectl_at prune 0 more' -s n -l dry-run -d 'List what borg would prune and delete nothing.'
 complete -c archivectl -n '__archivectl_at prune 0 more' -l keep-within -x -d 'A borg interval, as 30d; else KEEP_WITHIN, else 10y.'
 complete -c archivectl -n '__archivectl_at prune 0 more' -s h -l help -d 'print this help'
+complete -c archivectl -n '__archivectl_at check 0 more' -s n -l dry-run -d 'Print the borg command and run nothing.'
+complete -c archivectl -n '__archivectl_at check 0 more' -l max-duration -x -d 'Check only the repository, for at most that long; the next run goes on from where this one stopped.'
 complete -c archivectl -n '__archivectl_at check 0 more' -s h -l help -d 'print this help'
 complete -c archivectl -n '__archivectl_at export-key 0 more' -l paper -d 'The form borg gives for typing the key back by hand.'
 complete -c archivectl -n '__archivectl_at export-key 0 more' -s h -l help -d 'print this help'

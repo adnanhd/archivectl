@@ -34,7 +34,7 @@ _archivectl() {
         if [ -n "$value" ]; then
             [ "$value" != -C ] || dir=${word/#\~/"$HOME"}
             value=""
-        elif [[ " --except-last --first --host --keep-within --last --max --message --newer --older --repo --to --within -C -m " == *" $word "* ]]; then
+        elif [[ " --except-last --first --host --keep-within --last --max --max-duration --message --newer --older --repo --to --within -C -m " == *" $word "* ]]; then
             value=$word
         elif [[ $word != -* ]]; then
             if [ -z "$cmd" ]; then cmd=$word; else operands+=("$word"); fi
@@ -43,7 +43,7 @@ _archivectl() {
     n=${#operands[@]}
     case $previous in
         --to|-C) _archivectl_dirs; return ;;
-        --except-last|--first|--host|--keep-within|--last|--max|--message|--newer|--older|--repo|--within|-m) return ;;
+        --except-last|--first|--host|--keep-within|--last|--max|--max-duration|--message|--newer|--older|--repo|--within|-m) return ;;
     esac
     if [ -z "$cmd" ]; then
         _archivectl_words init include exclude store list restore release index status delete prune check export-key change-passphrase initialise -C -h --help -V --version
@@ -62,7 +62,7 @@ _archivectl() {
             status) _archivectl_words --human-readable -h --help ;;
             delete) _archivectl_words -n --dry-run -h --help ;;
             prune) _archivectl_words -n --dry-run --keep-within -h --help ;;
-            check) _archivectl_words -h --help ;;
+            check) _archivectl_words -n --dry-run --max-duration -h --help ;;
             export-key) _archivectl_words --paper -h --help ;;
             change-passphrase) _archivectl_words -n --dry-run -h --help ;;
         esac

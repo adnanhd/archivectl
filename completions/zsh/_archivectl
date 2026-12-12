@@ -101,6 +101,8 @@ _archivectl() {
             '(-h --help)'{-h,--help}'[print this help]' \
             '*: :_files' ;;
         (check) _arguments \
+            '(-n --dry-run)'{-n,--dry-run}'[Print the borg command and run nothing.]' \
+            '--max-duration[Check only the repository, for at most that long; the next run goes on from where this one stopped.]:<seconds>:' \
             '(-h --help)'{-h,--help}'[print this help]' \
             '*: :_files' ;;
         (export-key) _arguments \

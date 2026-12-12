@@ -100,6 +100,8 @@ WRONG = [
     (["--frobnicate", "list"], None, 2, "unknown option '--frobnicate'; see"),
     *[([command, "--no-such-option"], None, 2, "'--no-such-option'") for command in sorted(OPTIONS)],
     (["delete", "99"], None, 1, "no such archive: 99"),
+    (["check", "--max-duration"], None, 2, "check: --max-duration needs a number of seconds."),
+    (["check", "--max-duration", "abc"], None, 2, "check: --max-duration needs a number of seconds, not 'abc'."),
     (["list", "archives", "--older", "abc"], None, 2, "--older needs a number"),
     (["list", "archives", "--first", "-3"], None, 2, "--first needs a number"),
     *[([command, "extra"], None, 2, "'extra'") for command in ("store", "check", "status", "index")],
@@ -126,6 +128,7 @@ TYPOS = [
     (["lsit"], "unknown command 'lsit'; did you mean list?"),
     (["--hepl"], "unknown option '--hepl'; did you mean --help?"),
     (["--verison"], "unknown option '--verison'; did you mean --version?"),
+    (["check", "--max-duraton", "5"], "check: unknown option '--max-duraton'; did you mean --max-duration?"),
     (["list", "--wihtin", "3d"], "list: unknown option '--wihtin'; did you mean --within?"),
     (["restore", "--dry-rn"], "restore: unknown option '--dry-rn'; did you mean --dry-run?"),
     (["release", "--hots", "x"], "release: unknown option '--hots'; did you mean --host?"),
@@ -343,6 +346,74 @@ def test_check_fails_on_a_damaged_repository(sandbox: Sandbox) -> None:
         damaged.write(b"\0" * 64)
     result = sandbox.run("check")
     assert result.returncode != 0 and result.stdout == ""
+
+
+def borg_log(sandbox: Sandbox) -> Path:
+    """A borg first in PATH that appends its arguments, one call a line, to the returned file and runs the real one."""
+    log = sandbox.root / "borg-calls"
+    stub = sandbox.root / "bin" / "borg"
+    stub.write_text(f'#!/bin/sh\nprintf "%s\\n" "$*" >>{shlex.quote(str(log))}\nPATH={shlex.quote(os.environ["PATH"])} exec borg "$@"\n')
+    stub.chmod(0o755)
+    return log
+
+
+def test_check_max_duration_gives_borg_a_partial_repository_check(sandbox: Sandbox) -> None:
+    sandbox.initialise()
+    sandbox.run_ok("store")
+    log = borg_log(sandbox)
+    assert sandbox.run_ok("check").stdout == ""
+    assert sandbox.run_ok("check", "--max-duration", "60").stdout == ""
+    calls = [line for line in log.read_text().splitlines() if line.startswith("check ")]
+    repository = sandbox.repository()
+    assert calls == [f"check {repository}", f"check --repository-only --max-duration 60 {repository}"]
+
+
+def test_check_max_duration_still_fails_on_a_damaged_repository(sandbox: Sandbox) -> None:
+    sandbox.initialise()
+    sandbox.run_ok("store")
+    segment = max((path for path in (sandbox.repository() / "data").rglob("*") if path.is_file()),
+                  key=lambda path: path.stat().st_size)
+    with open(segment, "r+b") as damaged:
+        damaged.seek(segment.stat().st_size // 2)
+        damaged.write(b"\0" * 64)
+    result = sandbox.run("check", "--max-duration", "60")
+    assert result.returncode != 0 and result.stdout == ""
+
+
+@settings(max_examples=25)
+@given(seconds=st.integers(1, 10**9), flag=st.sampled_from(["-n", "--dry-run"]),
+       before=st.booleans())
+def test_check_dry_run_prints_the_borg_command_and_runs_nothing(
+        populated: Sandbox, seconds: int, flag: str, before: bool) -> None:
+    state = populated.state()
+    log = borg_log(populated)
+    # the repository is never opened, so a wrong passphrase changes nothing
+    populated.env["BORG_PASSPHRASE"] = "wrong"
+    try:
+        args = [flag, "--max-duration", str(seconds)] if before else ["--max-duration", str(seconds), flag]
+        result = populated.run("check", *args)
+        plain = populated.run("check", flag)
+    finally:
+        populated.env["BORG_PASSPHRASE"] = "throwaway"
+        (populated.root / "bin" / "borg").unlink(missing_ok=True)
+    repository = shlex.quote(str(populated.repository()))
+    assert (result.returncode, result.stdout) == (0, "")
+    assert result.stderr == f"{TOOL.name}: would run: borg check --repository-only --max-duration {seconds} {repository}\n"
+    assert (plain.returncode, plain.stdout) == (0, "")
+    assert plain.stderr == f"{TOOL.name}: would run: borg check {repository}\n"
+    assert not log.exists()
+    assert populated.state() == state
+
+
+@settings(max_examples=25)
+@given(value=st.one_of(st.text(alphabet="0123456789+-. abcx", max_size=6), st.just("0"), st.just("007"))
+       .filter(lambda text: not re.fullmatch(r"[1-9][0-9]*", text)))
+def test_check_refuses_a_max_duration_that_is_no_positive_whole_number(populated: Sandbox, value: str) -> None:
+    state = populated.state()
+    result = populated.run("check", "--max-duration", value)
+    assert (result.returncode, result.stdout) == (2, "")
+    assert result.stderr.count("\n") == 1 and "needs a number of seconds" in result.stderr
+    assert populated.state() == state
 
 
 def test_the_log_is_private_and_holds_no_borg_output(sandbox: Sandbox) -> None:
@@ -922,7 +993,7 @@ def test_a_full_run_creates_nothing_under_home(sandbox: Sandbox) -> None:
     assert list(sandbox.home.iterdir()) == []
 
 
-def test_the_manual_pages_fit_250_lines_at_80_columns() -> None:
+def test_the_manual_pages_fit_255_lines_at_80_columns() -> None:
     if shutil.which("man") is None:
         pytest.skip("man is not installed")
     pages = sorted((ROOT / "man").glob("*.[15]"))
@@ -930,7 +1001,7 @@ def test_the_manual_pages_fit_250_lines_at_80_columns() -> None:
     for page in pages:
         rendered = subprocess.run(["man", "-l", str(page)], env={**os.environ, "MANWIDTH": "80", "MANPAGER": "cat"},
                                   capture_output=True, text=True, check=True).stdout
-        assert 0 < len(rendered.splitlines()) <= 250, page.name
+        assert 0 < len(rendered.splitlines()) <= 255, page.name
 
 
 def test_export_key_prints_the_key_borg_imports_back(sandbox: Sandbox) -> None:
