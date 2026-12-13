@@ -36,7 +36,7 @@ archivectl release -n                                 # what this host's FILTER 
 archivectl status                                     # the source, its repository, how many, how big
 
 # a repository reached with its own ssh key; init keeps BORG_RSH in .archivectl
-BORG_RSH='ssh -i ~/.ssh/backup_ed25519' archivectl init --repo ssh://backup@example.org/./repo
+BORG_RSH='ssh -i ~/.ssh/backup_ed25519' archivectl init --repo ssh://backup@server1/./repo
 ```
 
 Every command that writes takes `-n` and then only reports what it would do. `list` prints one tab-separated record
