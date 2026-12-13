@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>archivectl(1)</title>
+<style>
+:root { --text: #222; --page: #fdfdfd; --dim: #666; --box: #f2f2f2; --rule: #ddd; }
+@media (prefers-color-scheme: dark) {
+  :root { --text: #ddd; --page: #181a1b; --dim: #999; --box: #232527; --rule: #3a3d40; }
+}
+html { background: var(--page); color: var(--text); }
+body { max-width: 46rem; margin: 0 auto; padding: 1rem 1rem 3rem; font: 1rem/1.5 system-ui, sans-serif; overflow-wrap: break-word; }
+header, footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; color: var(--dim); font-size: .875rem; }
+header { padding-bottom: .5rem; border-bottom: 1px solid var(--rule); }
+footer { margin-top: 3rem; padding-top: .5rem; border-top: 1px solid var(--rule); }
+header h1 { margin: 0; font: inherit; }
+h2 { margin: 2rem 0 .5rem; font-size: 1rem; letter-spacing: .05em; }
+h3 { margin: 1.5rem 0 .25rem; font-size: 1rem; }
+p { margin: .5rem 0; }
+dt { margin-top: .75rem; }
+dd { margin: 0 0 0 2rem; }
+dd p { margin: .125rem 0; }
+code, pre { font-family: ui-monospace, monospace; font-size: .875rem; }
+pre { padding: .75rem 1rem; overflow-x: auto; background: var(--box); line-height: 1.4; }
+</style>
+</head>
+<body>
+<header><h1>archivectl(1)</h1><span>General Commands Manual</span><span>archivectl(1)</span></header>
+<main>
+<h2 id="name">NAME</h2>
+<p>archivectl - one Borg repository as one logical archive shared by
+several hosts</p>
+<h2 id="synopsis">SYNOPSIS</h2>
+<p><strong>archivectl</strong> [<strong>-C</strong>
+<em>&lt;dir&gt;</em>] [<strong>-h</strong>] [<strong>-V</strong>]
+<em>COMMAND</em> [<em>ARG</em> ...]</p>
+<h2 id="description">DESCRIPTION</h2>
+<p><strong>archivectl</strong> keeps one encrypted Borg repository as
+one logical archive that several hosts store into, each keeping only a
+filtered view of it on its disk. <strong>init</strong> makes a directory
+a source; <strong>include</strong> and <strong>exclude</strong> edit the
+paths of its manifest, <em>.archivectl</em>; <strong>store</strong>
+archives what the manifest includes, from inside the source, so that
+every host stores the same relative paths whatever its home directory,
+and records the host in the archive's comment
+<strong>host=</strong><em>&lt;host&gt;</em>; a path included from
+outside the source is stored by its absolute path.</p>
+<p>The index holds every regular file of every archive: path, archive,
+host, mtime, size and SHA-256, from <strong>borg list
+--json-lines</strong>. It is cached under <em>$XDG_STATE_HOME</em> and
+rebuilt from the repository when an archive is missing from it, or by
+<strong>index</strong>. The logical archive is the newest entry of each
+path for each host. <strong>list</strong> prints it,
+<strong>restore</strong> extracts from it, and <strong>release</strong>
+deletes the local files it holds, each only when its SHA-256 equals an
+index entry. A path two hosts stored with different content is restored
+twice, the newest at its name and the other at
+<em>&lt;name&gt;.&lt;host&gt;</em>. With no filter
+(<strong>--host</strong>, <strong>--within</strong>,
+<strong>--older</strong>, <strong>--max</strong> or paths), this host's
+<strong>FILTER</strong> lines in the manifest select.</p>
+<p>Records go to standard output, one per line, tab-separated, the id
+first; messages to standard error. Every writing command takes
+<strong>-n</strong> to only report what it would do. Run it in the
+source or below, or name that with <strong>-C</strong>. A file released
+here stays in the logical archive only while an archive holding it is
+kept: deleting archives can drop it.</p>
+<h2 id="examples">EXAMPLES</h2>
+<pre><code>archivectl init --repo ssh://host.example/srv/borg/papers
+archivectl include notes papers &amp;&amp; archivectl exclude papers/tmp
+archivectl store
+archivectl list --within 30d | archivectl restore -n
+archivectl restore --host host1 --max 1G
+archivectl release -n
+archivectl list --older 180d | archivectl release -n
+archivectl list archives --older 90 | archivectl delete -n</code></pre>
+<h2 id="commands">COMMANDS</h2>
+<h3 id="init">archivectl init [-n] [--repo &lt;url&gt;] [--no-pass]
+[--store-passphrase] [&lt;path&gt;]</h3>
+<p>Make <code>&lt;path&gt;</code>, or the current directory, a backup
+source with an encrypted Borg repository under
+<code>$BORG_BACKUP_ROOT</code>, or at <code>&lt;url&gt;</code>, and keep
+its passphrase in pass. initialise is an alias.</p>
+<dl>
+<dt><strong>-n</strong>, <strong>--dry-run</strong></dt>
+<dd>
+<p>Report what would be written and write nothing.</p>
+</dd>
+<dt><strong>--repo</strong> <em>&lt;url&gt;</em></dt>
+<dd>
+<p>The repository at <code>&lt;url&gt;</code>, <code>ssh://</code> or
+<code>user@host:path</code>.</p>
+</dd>
+<dt><strong>--no-pass</strong></dt>
+<dd>
+<p>Keep the passphrase out of pass.</p>
+</dd>
+<dt><strong>--store-passphrase</strong></dt>
+<dd>
+<p>Keep the passphrase of an older source in pass.</p>
+</dd>
+</dl>
+<h3 id="include">archivectl include [-n] &lt;path&gt;...</h3>
+<p>Add each <code>&lt;path&gt;</code> to the <code>INCLUDE</code> lines
+of the manifest, <code>.archivectl</code>, and drop it from its
+<code>EXCLUDE</code> lines. Only the manifest is read or written. A path
+inside the source narrows what store archives to the included paths; one
+outside it is written absolute and stored beside the source.</p>
+<dl>
+<dt><strong>-n</strong>, <strong>--dry-run</strong></dt>
+<dd>
+<p>Report what would be written and write nothing.</p>
+</dd>
+</dl>
+<h3 id="exclude">archivectl exclude [-n] &lt;path&gt;...</h3>
+<p>Add each <code>&lt;path&gt;</code> to the <code>EXCLUDE</code> lines
+of the manifest, <code>.archivectl</code>, and drop it from its
+<code>INCLUDE</code> lines. Only the manifest is read or written. A path
+outside the source is written absolute.</p>
+<dl>
+<dt><strong>-n</strong>, <strong>--dry-run</strong></dt>
+<dd>
+<p>Report what would be written and write nothing.</p>
+</dd>
+</dl>
+<h3 id="store">archivectl store [-n] [--stats] [-m &lt;text&gt;]
+[--human-readable]</h3>
+<p>Store what the manifest includes, less what it excludes, as a new
+archive of this host, and print its record. borg runs in the source, so
+every host stores the same relative paths; a path included from outside
+the source is stored by its absolute path, less the leading
+<code>/</code>, whole but for the <code>EXCLUDE</code> paths, as
+<code>.archivectlignore</code> is the source's. With
+<code>STORE_WITHIN=&lt;days&gt;</code> in the config, only files changed
+within that many days are stored (find <code>-mtime</code>), and
+<code>.archivectlignore</code> is not read.</p>
+<dl>
+<dt><strong>-n</strong>, <strong>--dry-run</strong></dt>
+<dd>
+<p>List on standard error what would be stored.</p>
+</dd>
+<dt><strong>--stats</strong></dt>
+<dd>
+<p>Also print the statistics borg gives.</p>
+</dd>
+<dt><strong>-m</strong>, <strong>--message</strong>
+<em>&lt;text&gt;</em></dt>
+<dd>
+<p>Keep <code>&lt;text&gt;</code> in the comment, after
+<code>host=&lt;host&gt;</code>.</p>
+</dd>
+<dt><strong>--human-readable</strong></dt>
+<dd>
+<p>Sizes in IEC units in a pipe too, as 822G.</p>
+</dd>
+</dl>
+<h3 id="list">archivectl list [--human-readable] [--host &lt;h&gt;]
+[--within &lt;days&gt;d] [--older &lt;days&gt;d] [--max &lt;size&gt;]
+[&lt;path&gt;...]</h3>
+<div class="line-block"><strong>archivectl list archives</strong>
+[<strong>--human-readable</strong>] [<strong>--older</strong>
+<em>N</em>] [<strong>--newer</strong> <em>N</em>]
+[<strong>--first</strong> <em>N</em>] [<strong>--last</strong>
+<em>N</em>] [<strong>--except-last</strong> <em>N</em>]<br />
+<strong>archivectl list archives</strong>
+<strong>--cached</strong><br />
+<strong>archivectl list entries</strong>
+[<strong>--human-readable</strong>]<br />
+<strong>archivectl list config</strong></div>
+<p>One record per file of the logical archive, the newest each host
+stored: path, host, archive, mtime, size, sha256, and yes when the file
+here has that content, else no. Content one host has twice is shown
+once. With no filter, the <code>FILTER</code> lines of this host select,
+or else every file. archives prints one record per archive, oldest
+first: number, date, size, files, the size deleting it frees, and its
+comment. entries prints the index: path, archive, host, mtime, size,
+sha256. config prints one record per directory archivectl keeps: config,
+data (the default backup root), state (logs, archive numbers, the index)
+and cache (what list archives <code>--cached</code> prints), its path,
+and env, xdg or default for its source, then
+<code>HUMAN_READABLE</code>, its value and source.</p>
+<dl>
+<dt><strong>--host</strong> <em>&lt;h&gt;</em></dt>
+<dd>
+<p>Only the files host <code>&lt;h&gt;</code> stored.</p>
+</dd>
+<dt><strong>--within</strong> <em>&lt;days&gt;</em>d</dt>
+<dd>
+<p>Only the files changed in the last <code>&lt;days&gt;</code>
+days.</p>
+</dd>
+<dt><strong>--older</strong> <em>&lt;days&gt;</em>d</dt>
+<dd>
+<p>Only the files unchanged in the last <code>&lt;days&gt;</code>
+days.</p>
+</dd>
+<dt><strong>--max</strong> <em>&lt;size&gt;</em></dt>
+<dd>
+<p>Only the newest files, by mtime, up to <code>&lt;size&gt;</code>, as
+1G.</p>
+</dd>
+<dt><strong>--human-readable</strong></dt>
+<dd>
+<p>Sizes in IEC units in a pipe too, as 822G.</p>
+</dd>
+<dt><strong>--older</strong> <em>N</em></dt>
+<dd>
+<p>Only the archives older than N days.</p>
+</dd>
+<dt><strong>--newer</strong> <em>N</em></dt>
+<dd>
+<p>Only the archives newer than N days.</p>
+</dd>
+<dt><strong>--first</strong> <em>N</em></dt>
+<dd>
+<p>Then only the oldest N.</p>
+</dd>
+<dt><strong>--last</strong> <em>N</em></dt>
+<dd>
+<p>Then only the newest N.</p>
+</dd>
+<dt><strong>--except-last</strong> <em>N</em></dt>
+<dd>
+<p>Then all but the newest N.</p>
+</dd>
+<dt><strong>--cached</strong></dt>
+<dd>
+<p>Only number and date, from the cache, without borg.</p>
+</dd>
+</dl>
+<h3 id="restore">archivectl restore [-n] [--to &lt;dir&gt;] [--host
+&lt;h&gt;] [--within &lt;days&gt;d] [--older &lt;days&gt;d] [--max
+&lt;size&gt;] [&lt;path&gt;...]</h3>
+<p>Extract the newest version of each file the filters select, whichever
+host stored it, into the source, or the paths given or piped in, as list
+prints them. With no filter, the <code>FILTER</code> lines of this host
+select. A path two hosts stored with different content is written twice:
+the newest at its name, the other at
+<code>&lt;name&gt;.&lt;host&gt;</code>. A file here whose content the
+index does not hold is kept and not written over.</p>
+<dl>
+<dt><strong>-n</strong>, <strong>--dry-run</strong></dt>
+<dd>
+<p>Report what would be extracted and write nothing.</p>
+</dd>
+<dt><strong>--to</strong> <em>&lt;dir&gt;</em></dt>
+<dd>
+<p>Extract into <code>&lt;dir&gt;</code> instead.</p>
+</dd>
+<dt><strong>--host</strong> <em>&lt;h&gt;</em></dt>
+<dd>
+<p>Only the files host <code>&lt;h&gt;</code> stored.</p>
+</dd>
+<dt><strong>--within</strong> <em>&lt;days&gt;</em>d</dt>
+<dd>
+<p>Only the files changed in the last <code>&lt;days&gt;</code>
+days.</p>
+</dd>
+<dt><strong>--older</strong> <em>&lt;days&gt;</em>d</dt>
+<dd>
+<p>Only the files unchanged in the last <code>&lt;days&gt;</code>
+days.</p>
+</dd>
+<dt><strong>--max</strong> <em>&lt;size&gt;</em></dt>
+<dd>
+<p>Only the newest files, by mtime, up to <code>&lt;size&gt;</code>, as
+1G.</p>
+</dd>
+</dl>
+<h3 id="release">archivectl release [-n] [--host &lt;h&gt;] [--within
+&lt;days&gt;d] [--older &lt;days&gt;d] [--max &lt;size&gt;]
+[&lt;path&gt;...]</h3>
+<p>Delete the files here at or below the paths given or piped in, as
+list prints them, or with none, the files the <code>FILTER</code> lines
+of this host leave out; with filter options, those they leave out. A
+file is deleted only when its SHA-256 equals one the index holds for its
+path; any other is kept. With neither paths nor filters nor
+<code>FILTER</code> lines it does nothing.</p>
+<dl>
+<dt><strong>-n</strong>, <strong>--dry-run</strong></dt>
+<dd>
+<p>Report what would be deleted and delete nothing.</p>
+</dd>
+<dt><strong>--host</strong> <em>&lt;h&gt;</em></dt>
+<dd>
+<p>Keep the files host <code>&lt;h&gt;</code> stored, release the
+rest.</p>
+</dd>
+<dt><strong>--within</strong> <em>&lt;days&gt;</em>d</dt>
+<dd>
+<p>Keep the files changed in the last <code>&lt;days&gt;</code>
+days.</p>
+</dd>
+<dt><strong>--older</strong> <em>&lt;days&gt;</em>d</dt>
+<dd>
+<p>Keep the files unchanged in the last <code>&lt;days&gt;</code>
+days.</p>
+</dd>
+<dt><strong>--max</strong> <em>&lt;size&gt;</em></dt>
+<dd>
+<p>Keep the newest files, by mtime, up to <code>&lt;size&gt;</code>, as
+1G.</p>
+</dd>
+</dl>
+<h3 id="index">archivectl index [-n]</h3>
+<p>Drop the cached index of the repository and build it again from borg
+list; it prints nothing. list entries prints it.</p>
+<dl>
+<dt><strong>-n</strong>, <strong>--dry-run</strong></dt>
+<dd>
+<p>Report what would be rebuilt and write nothing.</p>
+</dd>
+</dl>
+<h3 id="status">archivectl status [--human-readable]</h3>
+<p>Print one record of the backup source here: source, repository,
+number of archives, number and date of the newest, and the bytes it
+takes.</p>
+<dl>
+<dt><strong>--human-readable</strong></dt>
+<dd>
+<p>Sizes in IEC units in a pipe too, as 822G.</p>
+</dd>
+</dl>
+<h3 id="delete">archivectl delete [-n] [&lt;id&gt;...]</h3>
+<p>Delete the archives given by number or name, or else those whose ids
+begin the lines on standard input, as list archives prints them. Ids and
+piped input together are refused. borg compact frees the space.</p>
+<dl>
+<dt><strong>-n</strong>, <strong>--dry-run</strong></dt>
+<dd>
+<p>Report what would be deleted and delete nothing.</p>
+</dd>
+</dl>
+<h3 id="prune">archivectl prune [-n] [--keep-within &lt;i&gt;]</h3>
+<p>Delete the archives older than <code>&lt;i&gt;</code>; borg compact
+frees the space.</p>
+<dl>
+<dt><strong>-n</strong>, <strong>--dry-run</strong></dt>
+<dd>
+<p>List what borg would prune and delete nothing.</p>
+</dd>
+<dt><strong>--keep-within</strong> <em>&lt;i&gt;</em></dt>
+<dd>
+<p>A borg interval, as 30d; else <code>KEEP_WITHIN</code>, else 10y.</p>
+</dd>
+</dl>
+<h3 id="check">archivectl check [-n] [--max-duration
+&lt;seconds&gt;]</h3>
+<p>Check the repository with borg check; the status is borg's.</p>
+<dl>
+<dt><strong>-n</strong>, <strong>--dry-run</strong></dt>
+<dd>
+<p>Print the borg command and run nothing.</p>
+</dd>
+<dt><strong>--max-duration</strong> <em>&lt;seconds&gt;</em></dt>
+<dd>
+<p>Check only the repository, for at most that long; the next run goes
+on from where this one stopped.</p>
+</dd>
+</dl>
+<h3 id="export-key">archivectl export-key [--paper]</h3>
+<p>Print the key of the source's repository, for a copy kept away from
+it.</p>
+<dl>
+<dt><strong>--paper</strong></dt>
+<dd>
+<p>The form borg gives for typing the key back by hand.</p>
+</dd>
+</dl>
+<h3 id="change-passphrase">archivectl change-passphrase [-n]</h3>
+<p>Give the repository a new passphrase, typed twice or
+<code>BORG_NEW_PASSPHRASE</code>, in the pass entry the configuration
+reads too.</p>
+<dl>
+<dt><strong>-n</strong>, <strong>--dry-run</strong></dt>
+<dd>
+<p>Report what would change and change nothing.</p>
+</dd>
+</dl>
+<h2 id="common-options">COMMON OPTIONS</h2>
+<dl>
+<dt><strong>-C</strong> <em>&lt;dir&gt;</em></dt>
+<dd>
+<p>Run in <code>&lt;dir&gt;</code>.</p>
+</dd>
+<dt><strong>-h</strong>, <strong>--help</strong></dt>
+<dd>
+<p>Print this help.</p>
+</dd>
+<dt><strong>-V</strong>, <strong>--version</strong></dt>
+<dd>
+<p>Print the version.</p>
+</dd>
+</dl>
+<h2 id="exit-status">EXIT STATUS</h2>
+<dl>
+<dt><strong>0</strong></dt>
+<dd>
+<p>Success, also when there was nothing to do.</p>
+</dd>
+<dt><strong>1</strong></dt>
+<dd>
+<p>An error: no backup source here, a passphrase needed with no terminal
+to ask on, or a wrong one; or a path or id given that names nothing,
+said with the nearest one while the others still act.</p>
+</dd>
+<dt><strong>2</strong></dt>
+<dd>
+<p>A wrong invocation: an unknown command, option or kind of list, a
+missing value or id, or ids given and piped in together; a misspelt one
+is named with the nearest spelling.</p>
+</dd>
+<dt><strong>3</strong></dt>
+<dd>
+<p>The <em>.archivectl</em> lacks a variable the command needs, or sets
+one or has a <strong>FILTER</strong> word that
+<strong>archivectl</strong>(5) does not name; the nearest one is
+named.</p>
+</dd>
+</dl>
+<p>Any other status is borg's. In <strong>store</strong>, borg's
+warnings, 1 and 100 to 127, keep the archive without the files borg
+could not read, which it names, and the status is 0.</p>
+<h2 id="environment">ENVIRONMENT</h2>
+<dl>
+<dt><strong>BORG_BACKUP_ROOT</strong></dt>
+<dd>
+<p>Where <strong>init</strong> puts repositories, here or on another
+host; default that of <em>&lt;config dir&gt;/config</em>, else the data
+dir. In that file <strong>HUMAN_READABLE=false</strong> keeps sizes on a
+terminal in bytes.</p>
+</dd>
+<dt><strong>BORG_PASSPHRASE</strong>,
+<strong>BORG_PASSCOMMAND</strong></dt>
+<dd>
+<p>The passphrase, or a command that prints it; without either, here or
+in <em>.archivectl</em>, a command asks for it once.</p>
+</dd>
+<dt><strong>BORG_RSH</strong></dt>
+<dd>
+<p>What borg runs instead of ssh; <strong>init</strong> keeps it in
+<em>.archivectl</em>.</p>
+</dd>
+<dt><strong>XDG_STATE_HOME</strong></dt>
+<dd>
+<p>Where logs, archive numbers and the index go; default
+<em>~/.local/state</em>.</p>
+</dd>
+<dt><strong>ARCHIVECTL_HOST</strong></dt>
+<dd>
+<p>The name this host stores under and filters by; default the short
+host name.</p>
+</dd>
+</dl>
+<h2 id="files">FILES</h2>
+<dl>
+<dt><em>.archivectl</em></dt>
+<dd>
+<p>The configuration of a backup source, in its directory; see
+<strong>archivectl</strong>(5).</p>
+</dd>
+<dt><em>$BORG_BACKUP_ROOT/&lt;name&gt;/</em></dt>
+<dd>
+<p>The repository of a source, its archives named
+<em>&lt;N&gt;_&lt;YYYY-MM-DD_HHMMSS&gt;</em>, the host in the comment.
+<em>&lt;name&gt;</em> is the source's path with its leading
+<strong>/</strong> left out and every other one written
+<strong>__</strong>: <em>/srv/data/test</em> is kept in
+<em>srv__data__test</em>.</p>
+</dd>
+<dt><em>$XDG_STATE_HOME/archivectl/&lt;name&gt;.log</em>,
+<em>$XDG_STATE_HOME/archivectl/&lt;repo&gt;.sequence</em></dt>
+<dd>
+<p>What every writing command did, readable by you only, and the last
+number in the repository, &lt;repo&gt; written as &lt;name&gt; is.</p>
+</dd>
+<dt><em>$XDG_STATE_HOME/archivectl/&lt;repo&gt;.index/&lt;archive&gt;.tsv</em></dt>
+<dd>
+<p>The index entries of an archive; removing them is always safe.</p>
+</dd>
+<dt><em>$XDG_CACHE_HOME/archivectl/&lt;repo&gt;.tsv</em></dt>
+<dd>
+<p>The number and date of each archive, which <strong>list archives
+--cached</strong> prints and the completions offer.</p>
+</dd>
+<dt><em>$PASSWORD_STORE_DIR/archivectl/&lt;name&gt;.gpg</em></dt>
+<dd>
+<p>The passphrase of a repository, as <strong>pass show
+archivectl/&lt;name&gt;</strong> prints it;
+<strong>PASSWORD_STORE_DIR</strong> defaults to
+<em>~/.password-store</em>.</p>
+</dd>
+</dl>
+<h2 id="see-also">SEE ALSO</h2>
+<p><strong>archivectl</strong>(5), <strong>borg</strong>(1),
+<strong>pass</strong>(1), <strong>snapshotctl</strong>(1)</p>
+</main>
+<footer><span>archivectl
+0.4.1</span><span></span><span>archivectl(1)</span></footer>
+</body>
+</html>

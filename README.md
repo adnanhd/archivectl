@@ -221,7 +221,7 @@ could not read, which it names, and the status is `0`.
 
 ```sh
 make test                             # python3 -m pytest tests, with Hypothesis
-python3 scripts/gen-docs.py           # write man/archivectl.1 and the completions
+make docs                             # fill the generated parts of docs/archivectl.rst, then build man/ and site/ from the rst
 python3 scripts/gen-docs.py --check   # print where the docs and the code disagree, and write nothing
 ```
 
@@ -232,9 +232,12 @@ The tests check that `restore`, `release` and `delete` read back what `list` pri
 `release` never deletes a file whose SHA-256 differs or is not in the index, the filters, the two-host name
 collision, that a rebuilt index equals the cached one, and that the help matches the code.
 
-`gen-docs.py` writes the man page from the source and `man/archivectl.1.in`. It writes the bash, fish and zsh
-completions from the help and the `OPERANDS` table of the dispatcher, which names the values of each operand:
-directories, files, or the records of an archivectl command. `man/archivectl.5` is written by hand.
+`docs/archivectl.rst` is the one source of the man page and the site. `gen-docs.py` writes the synopsis, the commands
+and the common options in it from the source, between the `.. @generated` and `.. @end` lines; the rest is by hand.
+`make docs` then builds `man/archivectl.1` and `site/archivectl/index.html` from it with pandoc, and
+`man/archivectl.5` and `site/archivectl/archivectl.5.html` from the hand-written `docs/archivectl.5.rst`.
+`gen-docs.py` also writes the bash, fish and zsh completions from the help and the `OPERANDS` table of the dispatcher,
+which names the values of each operand: directories, files, or the records of an archivectl command.
 
 ## License
 

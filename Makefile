@@ -39,4 +39,9 @@ uninstall:
 test:
 	python3 -m pytest tests
 
-.PHONY: install uninstall test
+# The generated parts of docs/archivectl.rst from the source, then the man pages and the site from the rst
+docs:
+	python3 scripts/gen-docs.py
+	ARCHIVECTL_WRITE_DOCS=1 python3 -m pytest -q tests/test_pages.py
+
+.PHONY: install uninstall test docs

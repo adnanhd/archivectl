@@ -1,180 +1,124 @@
-.\" Written by hand from lib/common.sh (require_config, ignore_pattern, build_exclude_params)
-.\" and libexec/archivectl/*.sh; keep it in step with them.
-.TH ARCHIVECTL 5 2026-11-15 "archivectl" "File Formats"
+.TH "archivectl" "5" "" "archivectl 0.0.0" "File Formats Manual"
 .SH NAME
-\&.archivectl, .archivectlignore \- backup source configuration and ignore file for archivectl
+\&.archivectl, .archivectlignore \- backup source configuration and
+ignore file for archivectl
 .SH SYNOPSIS
-.I <directory>/.archivectl
-.br
-.I <directory>/.archivectlignore
+.PP
+\f[I]<directory>/.archivectl\f[R]
+.PD 0
+.P
+.PD
+\f[I]<directory>/.archivectlignore\f[R]
 .SH DESCRIPTION
-.B archivectl init
-writes
-.I .archivectl
-into the directory it is to back up.
-Every other command of
-.BR archivectl (1)
-finds the nearest one in the current directory or its parents, changes
-into the directory that holds it, and reads it with the shell's
-.B source
-builtin: the file is a bash script, run with the user's rights.
+\f[B]archivectl init\f[R] writes \f[I].archivectl\f[R] into the
+directory it is to back up.
+Every other command of \f[B]archivectl\f[R](1) finds the nearest one in
+the current directory or its parents, changes into the directory that
+holds it, and reads it with the shell\(aqs \f[B]source\f[R] builtin: the
+file is a bash script, run with the user\(aqs rights.
 A line that sets a variable other than the ones below ends the command
 with status 3 and names the nearest of them.
 .PP
 These variables are read:
-.TP
-.B BORG_REPO
-The Borg repository, a local path or an
-.B ssh://
-or scp-style URL.
-Required by every command but
-.BR init ,
-which sets it to
-.I $BORG_BACKUP_ROOT/<name>
-or the location
-.B \-\-repo
+.PD 0
+.TP 18n
+\f[B]BORG_REPO\f[R]
+The Borg repository, a local path or an \f[B]ssh://\f[R] or scp\-style
+URL.
+Required by every command but \f[B]init\f[R], which sets it to
+\f[I]$BORG_BACKUP_ROOT/<name>\f[R] or the location \f[B]\-\-repo\f[R]
 gives.
-.TP
-.B BORG_PASSCOMMAND
-The command that prints the passphrase,
-.B pass show archivectl/<name>
-as
-.B init
-writes it when it keeps the passphrase in
-.BR pass (1);
-every command exports it for its borg calls.
-.TP
-.B BORG_RSH
+.TP 18n
+\f[B]BORG_PASSCOMMAND\f[R]
+The command that prints the passphrase, \f[B]pass show
+archivectl/<name>\f[R] as \f[B]init\f[R] writes it when it keeps the
+passphrase in \f[B]pass\f[R](1); every command exports it for its borg
+calls.
+.TP 18n
+\f[B]BORG_RSH\f[R]
 The command borg reaches another host with, exported for borg when set;
-.B init
-writes the one set in its environment for a repository on another host.
-.TP
-.B SOURCE_DIR
-What
-.B store
-archives,
-.B restore
-extracts into and
-.B release
-deletes from, relative to the directory of the file.
-Required by those;
-.B init
-sets it to
-.BR ./ .
-.TP
-.B KEEP_WITHIN
-The borg interval, as
-.BR 10y ,
-.B 6m
-or
-.BR 30d ,
-past which
-.B prune
-deletes an archive when given no
-.BR \-\-keep\-within ;
-default
-.BR 10y .
-.TP
-.B STORE_WITHIN
-A number of days: when set,
-.B store
-stores only the files changed within that many days, as
-.B find \-mtime
-finds them, and does not read
-.IR .archivectlignore .
-It refuses a changed file whose name holds a carriage return, which
-borg would read as a newline.
+\f[B]init\f[R] writes the one set in its environment for a repository on
+another host.
+.TP 18n
+\f[B]SOURCE_DIR\f[R]
+What \f[B]store\f[R] archives, \f[B]restore\f[R] extracts into and
+\f[B]release\f[R] deletes from, relative to the directory of the file.
+Required by those; \f[B]init\f[R] sets it to \f[B]./\f[R].
+.TP 18n
+\f[B]KEEP_WITHIN\f[R]
+The borg interval, as \f[B]10y\f[R], \f[B]6m\f[R] or \f[B]30d\f[R], past
+which \f[B]prune\f[R] deletes an archive when given no
+\f[B]\-\-keep\-within\f[R]; default \f[B]10y\f[R].
+.TP 18n
+\f[B]STORE_WITHIN\f[R]
+A number of days: when set, \f[B]store\f[R] stores only the files
+changed within that many days, as \f[B]find \-mtime\f[R] finds them, and
+does not read \f[I].archivectlignore\f[R].
+It refuses a changed file whose name holds a carriage return, which borg
+would read as a newline.
+.PD
 .PP
 When no directory at or above the current one holds the file, the
 command ends with status 1; a file that leaves a required variable empty
 ends it with status 3.
-.B init
-writes every value quoted for the shell
-.RB ( "printf %q" ),
-so that a
-.BR $ ,
-a backquote or a space in a path stays part of it.
+\f[B]init\f[R] writes every value quoted for the shell (\f[B]printf
+%q\f[R]), so that a \f[B]$\f[R], a backquote or a space in a path stays
+part of it.
 .SH MANIFEST
 Three arrays of the file make the manifest.
-.TP
-.B INCLUDE
-The paths, relative to the source,
-.B store
-archives, one line
-.B INCLUDE+=(<path>)
-each, as
-.B archivectl include
-writes it; with none, the whole source.
+.PD 0
+.TP 9n
+\f[B]INCLUDE\f[R]
+The paths, relative to the source, \f[B]store\f[R] archives, one line
+\f[B]INCLUDE+=(<path>)\f[R] each, as \f[B]archivectl include\f[R] writes
+it; with none, the whole source.
 A path outside the source is written absolute and archived beside the
-source, by its absolute path less the leading
-.BR / ,
-whole but for the
-.B EXCLUDE
-paths: the ignore file is the source's.
-.TP
-.B EXCLUDE
-The paths
-.B store
-leaves out,
-.B EXCLUDE+=(<path>)
-each, as
-.B archivectl exclude
-writes it; one outside the source is written absolute.
-.TP
-.B FILTER
-The view each host keeps, one line
-.B FILTER+=('<host> path=<path> within=<days>d max=<size>')
-per rule, every part after the host optional and
-.B path=
-given any number of times; any other word ends the command with status 3
-and names the nearest.
-A file is in a host's view when one of its rules selects it;
-.BR list " and " restore
-select by them when given no filter, and
-.B release
-deletes what they leave out.
+source, by its absolute path less the leading \f[B]/\f[R], whole but for
+the \f[B]EXCLUDE\f[R] paths: the ignore file is the source\(aqs.
+.TP 9n
+\f[B]EXCLUDE\f[R]
+The paths \f[B]store\f[R] leaves out, \f[B]EXCLUDE+=(<path>)\f[R] each,
+as \f[B]archivectl exclude\f[R] writes it; one outside the source is
+written absolute.
+.TP 9n
+\f[B]FILTER\f[R]
+The view each host keeps, one line \f[B]FILTER+=(\(aq<host> path=<path>
+within=<days>d max=<size>\(aq)\f[R] per rule, every part after the host
+optional and \f[B]path=\f[R] given any number of times; any other word
+ends the command with status 3 and names the nearest.
+A file is in a host\(aqs view when one of its rules selects it;
+\f[B]list\f[R] and \f[B]restore\f[R] select by them when given no
+filter, and \f[B]release\f[R] deletes what they leave out.
+.PD
 .PP
-The lines are plain bash, so that the file stays one any shell can source.
+The lines are plain bash, so that the file stays one any shell can
+source.
 .SH IGNORE FILE
-.I .archivectlignore
-beside
-.I .archivectl
-lists what
-.B store
-leaves out, one pattern a line, read as
-.BR gitignore (5)
-reads it: a blank line or one starting with
-.B #
-is skipped; a name with no
-.B /
-matches at any depth; a pattern with a
-.B /
-at the start or inside matches from the source's top; a trailing
-.B /
-is dropped.
-A line starting with a borg pattern style
-.RB ( sh: ", " fm: ", " re: ", " pp: ", " pf: )
-goes to borg as it is.
-Without the file the patterns are
-.BR .cache ,
-.B tmp
-and
-.BR __pycache__ .
-.BR store " and " restore
-leave both files out.
+\f[I].archivectlignore\f[R] beside \f[I].archivectl\f[R] lists what
+\f[B]store\f[R] leaves out, one pattern a line, read as
+\f[B]gitignore\f[R](5) reads it: a blank line or one starting with
+\f[B]#\f[R] is skipped; a name with no \f[B]/\f[R] matches at any depth;
+a pattern with a \f[B]/\f[R] at the start or inside matches from the
+source\(aqs top; a trailing \f[B]/\f[R] is dropped.
+A line starting with a borg pattern style (\f[B]sh:\f[R], \f[B]fm:\f[R],
+\f[B]re:\f[R], \f[B]pp:\f[R], \f[B]pf:\f[R]) goes to borg as it is.
+Without the file the patterns are \f[B].cache\f[R], \f[B]tmp\f[R] and
+\f[B]__pycache__\f[R].
+\f[B]store\f[R] and \f[B]restore\f[R] leave both files out.
 .SH EXAMPLES
+.IP
 .EX
-# Backup repository configuration for /home/user/papers
+# Backup repository configuration for /srv/data/papers
 SOURCE_DIR=./
-BORG_REPO=/home/user/.local/share/archivectl/home__user__papers
-BORG_PASSCOMMAND=pass\e show\e \e'archivectl/home__user__papers\e'
+BORG_REPO=/srv/borg/srv__data__papers
+BORG_PASSCOMMAND=pass\(rs show\(rs \(rs\(aqarchivectl/srv__data__papers\(rs\(aq
 INCLUDE+=(notes)
 INCLUDE+=(papers)
 EXCLUDE+=(papers/tmp)
-FILTER+=('laptop path=papers within=30d max=1G')
-FILTER+=('desktop')
+FILTER+=(\(aqhost1 path=papers within=30d max=1G\(aq)
+FILTER+=(\(aqhost2\(aq)
 .EE
-.PP
+.IP
 .EX
 # .archivectlignore
 \&.cache
@@ -183,6 +127,4 @@ node_modules
 /build/
 .EE
 .SH SEE ALSO
-.BR archivectl (1),
-.BR borg (1),
-.BR pass (1)
+\f[B]archivectl\f[R](1), \f[B]borg\f[R](1), \f[B]pass\f[R](1)
