@@ -902,6 +902,26 @@ def test_list_config_prints_each_directory_and_its_source(sandbox: Sandbox) -> N
         "HUMAN_READABLE\ttrue\tdefault\n")
 
 
+def test_the_cache_directory_follows_its_variable_then_rdm_cache_home_then_xdg_then_home(sandbox: Sandbox) -> None:
+    def cache() -> str:
+        return next(row for row in sandbox.run_ok("list", "config").stdout.splitlines() if row.startswith("cache\t"))
+
+    home, rdm, own = sandbox.home / ".cache/archivectl", sandbox.root / "rdm", sandbox.root / "own"
+    assert cache() == f"cache\t{home}\txdg"
+    sandbox.env["RDM_CACHE_HOME"] = str(rdm)
+    assert cache() == f"cache\t{rdm}/archivectl\trdm"
+    sandbox.env["ARCHIVECTL_CACHE_DIR"] = str(own)
+    assert cache() == f"cache\t{own}\tenv"
+    del sandbox.env["ARCHIVECTL_CACHE_DIR"]
+    sandbox.env["RDM_CACHE_HOME"] = "relative/cache"
+    assert cache() == f"cache\t{home}\txdg"
+    del sandbox.env["XDG_CACHE_HOME"]
+    assert cache() == f"cache\t{home}\tdefault"
+    sandbox.env["RDM_CACHE_HOME"] = str(rdm)
+    assert [row for row in sandbox.run_ok("list", "config").stdout.splitlines() if row.startswith("state\t")] == [
+        f"state\t{sandbox.home}/.local/state/archivectl\txdg"]
+
+
 def on_terminal(box: Sandbox, *args: str) -> str:
     """TOOL with ARGS in src/ on a terminal, which script gives it: stdout with the terminal's line ends undone, and
     stderr dropped."""

@@ -179,7 +179,7 @@ comment. entries prints the index: path, archive, host, mtime, size,
 sha256. config prints one record per directory archivectl keeps: config,
 data (the default backup root), state (logs, archive numbers, the index)
 and cache (what list archives <code>--cached</code> prints), its path,
-and env, xdg or default for its source, then
+and env, rdm (cache only), xdg or default for its source, then
 <code>HUMAN_READABLE</code>, its value and source.</p>
 <dl>
 <dt><strong>--host</strong> <em>&lt;h&gt;</em></dt>
@@ -448,6 +448,13 @@ in <em>.archivectl</em>, a command asks for it once.</p>
 <p>Where logs, archive numbers and the index go; default
 <em>~/.local/state</em>.</p>
 </dd>
+<dt><strong>RDM_CACHE_HOME</strong></dt>
+<dd>
+<p>The base of every rdm tool's cache folder, an absolute path: the
+cache directory is <em>$RDM_CACHE_HOME/archivectl</em> unless
+<strong>ARCHIVECTL_CACHE_DIR</strong> names it, and a relative value is
+ignored; <strong>list config</strong> gives it the origin rdm.</p>
+</dd>
 <dt><strong>ARCHIVECTL_HOST</strong></dt>
 <dd>
 <p>The name this host stores under and filters by; default the short
@@ -480,10 +487,12 @@ number in the repository, &lt;repo&gt; written as &lt;name&gt; is.</p>
 <dd>
 <p>The index entries of an archive; removing them is always safe.</p>
 </dd>
-<dt><em>$XDG_CACHE_HOME/archivectl/&lt;repo&gt;.tsv</em></dt>
+<dt><em>$RDM_CACHE_HOME/archivectl/&lt;repo&gt;.tsv</em>,
+<em>$XDG_CACHE_HOME/archivectl/&lt;repo&gt;.tsv</em></dt>
 <dd>
 <p>The number and date of each archive, which <strong>list archives
---cached</strong> prints and the completions offer.</p>
+--cached</strong> prints and the completions offer; the first of the two
+variables that is set gives the folder.</p>
 </dd>
 <dt><em>$PASSWORD_STORE_DIR/archivectl/&lt;name&gt;.gpg</em></dt>
 <dd>

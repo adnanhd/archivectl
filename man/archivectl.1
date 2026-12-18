@@ -150,8 +150,8 @@ entries prints the index: path, archive, host, mtime, size, sha256.
 config prints one record per directory archivectl keeps: config, data
 (the default backup root), state (logs, archive numbers, the index) and
 cache (what list archives \f[CR]\-\-cached\f[R] prints), its path, and
-env, xdg or default for its source, then \f[CR]HUMAN_READABLE\f[R], its
-value and source.
+env, rdm (cache only), xdg or default for its source, then
+\f[CR]HUMAN_READABLE\f[R], its value and source.
 .PD 0
 .TP 18n
 \f[B]\-\-host\f[R] \f[I]<h>\f[R]
@@ -366,6 +366,12 @@ What borg runs instead of ssh; \f[B]init\f[R] keeps it in
 Where logs, archive numbers and the index go; default
 \f[I]\(ti/.local/state\f[R].
 .TP
+\f[B]RDM_CACHE_HOME\f[R]
+The base of every rdm tool\(aqs cache folder, an absolute path: the
+cache directory is \f[I]$RDM_CACHE_HOME/archivectl\f[R] unless
+\f[B]ARCHIVECTL_CACHE_DIR\f[R] names it, and a relative value is
+ignored; \f[B]list config\f[R] gives it the origin rdm.
+.TP
 \f[B]ARCHIVECTL_HOST\f[R]
 The name this host stores under and filters by; default the short host
 name.
@@ -391,9 +397,10 @@ number in the repository, <repo> written as <name> is.
 \f[I]$XDG_STATE_HOME/archivectl/<repo>.index/<archive>.tsv\f[R]
 The index entries of an archive; removing them is always safe.
 .TP
-\f[I]$XDG_CACHE_HOME/archivectl/<repo>.tsv\f[R]
+\f[I]$RDM_CACHE_HOME/archivectl/<repo>.tsv\f[R], \f[I]$XDG_CACHE_HOME/archivectl/<repo>.tsv\f[R]
 The number and date of each archive, which \f[B]list archives
-\-\-cached\f[R] prints and the completions offer.
+\-\-cached\f[R] prints and the completions offer; the first of the two
+variables that is set gives the folder.
 .TP
 \f[I]$PASSWORD_STORE_DIR/archivectl/<name>.gpg\f[R]
 The passphrase of a repository, as \f[B]pass show archivectl/<name>\f[R]

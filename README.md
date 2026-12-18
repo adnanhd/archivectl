@@ -157,7 +157,7 @@ written `__`. `ARCHIVECTL_HOST` names this host in archives and filters; by defa
 | config | `ARCHIVECTL_CONFIG_DIR`, else `$XDG_CONFIG_HOME/archivectl` | `~/.config/archivectl` |
 | data | `ARCHIVECTL_DATA_DIR`, else `$XDG_DATA_HOME/archivectl` | `~/.local/share/archivectl` |
 | state | `ARCHIVECTL_STATE_DIR`, else `$XDG_STATE_HOME/archivectl` | `~/.local/state/archivectl` |
-| cache | `ARCHIVECTL_CACHE_DIR`, else `$XDG_CACHE_HOME/archivectl` | `~/.cache/archivectl` |
+| cache | `ARCHIVECTL_CACHE_DIR`, else `$RDM_CACHE_HOME/archivectl`, else `$XDG_CACHE_HOME/archivectl` | `~/.cache/archivectl` |
 
 | File | Holds |
 | --- | --- |

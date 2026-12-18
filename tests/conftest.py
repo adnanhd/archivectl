@@ -87,7 +87,7 @@ class Sandbox:
 
     def environment(self) -> dict[str, str]:
         env = {name: value for name, value in os.environ.items()
-               if not name.startswith("BORG_") and name not in ("EXCLUDES", "LOG_FILE")}
+               if not name.startswith("BORG_") and name not in ("EXCLUDES", "LOG_FILE", "RDM_CACHE_HOME")}
         env.update(HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / ".config"),
                    XDG_CACHE_HOME=str(self.home / ".cache"), XDG_DATA_HOME=str(self.home / ".local/share"),
                    XDG_STATE_HOME=str(self.home / ".local/state"), TMPDIR=str(self.root / "tmp"),
