@@ -150,7 +150,7 @@ yes when the file here has that content, else no. Content one host has twice is 
 ``FILTER`` lines of this host select, or else every file. archives prints one record per archive, oldest first:
 number, date, size, files, the size deleting it frees, and its comment. entries prints the index: path, archive, host,
 mtime, size, sha256. config prints one record per directory archivectl keeps: config, data (the default backup root),
-state (logs, archive numbers, the index) and cache (what list archives ``--cached`` prints), its path, and env, rdm
+state (logs, archive numbers, the index) and cache (what list archives ``--cached`` prints), its path, and env, sdmr
 (cache only), xdg or default for its source, then ``HUMAN_READABLE``, its value and source.
 
 **--host** *<h>*
@@ -375,9 +375,9 @@ ENVIRONMENT
 **XDG_STATE_HOME**
    Where logs, archive numbers and the index go; default *~/.local/state*.
 
-**RDM_CACHE_HOME**
-   The base of every rdm tool's cache folder, an absolute path: the cache directory is *$RDM_CACHE_HOME/archivectl*
-   unless **ARCHIVECTL_CACHE_DIR** names it, and a relative value is ignored; **list config** gives it the origin rdm.
+**SDMR_CACHE_HOME**
+   The base of every SDM&R tool's cache folder, an absolute path: the cache directory is *$SDMR_CACHE_HOME/archivectl*
+   unless **ARCHIVECTL_CACHE_DIR** names it, and a relative value is ignored; **list config** gives it the origin sdmr.
 
 **ARCHIVECTL_HOST**
    The name this host stores under and filters by; default the short host name.
@@ -400,7 +400,7 @@ FILES
 *$XDG_STATE_HOME/archivectl/<repo>.index/<archive>.tsv*
    The index entries of an archive; removing them is always safe.
 
-*$RDM_CACHE_HOME/archivectl/<repo>.tsv*, *$XDG_CACHE_HOME/archivectl/<repo>.tsv*
+*$SDMR_CACHE_HOME/archivectl/<repo>.tsv*, *$XDG_CACHE_HOME/archivectl/<repo>.tsv*
    The number and date of each archive, which **list archives --cached** prints and the completions offer; the first of
    the two variables that is set gives the folder.
 

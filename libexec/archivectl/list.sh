@@ -18,7 +18,7 @@ first: number, date, size, files, the size deleting it frees, and its
 comment. entries prints the index: path, archive, host, mtime, size,
 sha256. config prints one record per directory archivectl keeps: config,
 data (the default backup root), state (logs, archive numbers, the index)
-and cache (what list archives --cached prints), its path, and env, rdm
+and cache (what list archives --cached prints), its path, and env, sdmr
 (cache only), xdg or default for its source, then HUMAN_READABLE, its
 value and source.
 

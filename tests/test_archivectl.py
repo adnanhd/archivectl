@@ -902,22 +902,22 @@ def test_list_config_prints_each_directory_and_its_source(sandbox: Sandbox) -> N
         "HUMAN_READABLE\ttrue\tdefault\n")
 
 
-def test_the_cache_directory_follows_its_variable_then_rdm_cache_home_then_xdg_then_home(sandbox: Sandbox) -> None:
+def test_the_cache_directory_follows_its_variable_then_sdmr_cache_home_then_xdg_then_home(sandbox: Sandbox) -> None:
     def cache() -> str:
         return next(row for row in sandbox.run_ok("list", "config").stdout.splitlines() if row.startswith("cache\t"))
 
-    home, rdm, own = sandbox.home / ".cache/archivectl", sandbox.root / "rdm", sandbox.root / "own"
+    home, sdmr, own = sandbox.home / ".cache/archivectl", sandbox.root / "sdmr", sandbox.root / "own"
     assert cache() == f"cache\t{home}\txdg"
-    sandbox.env["RDM_CACHE_HOME"] = str(rdm)
-    assert cache() == f"cache\t{rdm}/archivectl\trdm"
+    sandbox.env["SDMR_CACHE_HOME"] = str(sdmr)
+    assert cache() == f"cache\t{sdmr}/archivectl\tsdmr"
     sandbox.env["ARCHIVECTL_CACHE_DIR"] = str(own)
     assert cache() == f"cache\t{own}\tenv"
     del sandbox.env["ARCHIVECTL_CACHE_DIR"]
-    sandbox.env["RDM_CACHE_HOME"] = "relative/cache"
+    sandbox.env["SDMR_CACHE_HOME"] = "relative/cache"
     assert cache() == f"cache\t{home}\txdg"
     del sandbox.env["XDG_CACHE_HOME"]
     assert cache() == f"cache\t{home}\tdefault"
-    sandbox.env["RDM_CACHE_HOME"] = str(rdm)
+    sandbox.env["SDMR_CACHE_HOME"] = str(sdmr)
     assert [row for row in sandbox.run_ok("list", "config").stdout.splitlines() if row.startswith("state\t")] == [
         f"state\t{sandbox.home}/.local/state/archivectl\txdg"]
 
