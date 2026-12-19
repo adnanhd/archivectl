@@ -364,7 +364,7 @@ ENVIRONMENT
 **BORG_BACKUP_ROOT**
    Where **init** puts repositories, here or on another host; default that of *<config dir>/config*, else the data
    dir.
-   In that file **HUMAN_READABLE=false** keeps sizes on a terminal in bytes.
+   The keys of that file are listed by **list config** and on the Configuration page of the documentation.
 
 **BORG_PASSPHRASE**, **BORG_PASSCOMMAND**
    The passphrase, or a command that prints it; without either, here or in *.archivectl*, a command asks for it once.

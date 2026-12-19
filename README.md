@@ -114,8 +114,7 @@ what this host's `FILTER` lines leave out. With neither paths nor filters nor `F
 ## Configuration
 
 `init` writes `.archivectl` into the source, a bash file that every other command reads from the nearest directory
-at or above the current one. `archivectl list config` prints the config, data, state and cache directories, each
-with `env`, `xdg` or `default`.
+at or above the current one.
 
 ```sh
 SOURCE_DIR=./
@@ -146,18 +145,10 @@ path less the leading `/`, whole but for the `EXCLUDE` paths, since the ignore f
 A line that sets any other variable, or a `FILTER` word other than these, ends the run with status 3 and names the
 nearest key or word. `init` writes every value quoted for the shell (`printf %q`).
 
-`init` puts the repository under `BORG_BACKUP_ROOT`, taken from the environment, else from the file `config` in the
-config directory, else the data directory. That file may also set `HUMAN_READABLE=false`, which keeps the sizes of
-`status` and `list` in bytes on a terminal; by default a terminal shows them in IEC units, as `du -h` writes them,
-and `--human-readable` shows them so in a pipe too. `<name>` is the source's path with its first `/` left out and the others
-written `__`. `ARCHIVECTL_HOST` names this host in archives and filters; by default it is the short host name.
-
-| Directory | Variable | Default |
-| --- | --- | --- |
-| config | `ARCHIVECTL_CONFIG_DIR`, else `$XDG_CONFIG_HOME/archivectl` | `~/.config/archivectl` |
-| data | `ARCHIVECTL_DATA_DIR`, else `$XDG_DATA_HOME/archivectl` | `~/.local/share/archivectl` |
-| state | `ARCHIVECTL_STATE_DIR`, else `$XDG_STATE_HOME/archivectl` | `~/.local/state/archivectl` |
-| cache | `ARCHIVECTL_CACHE_DIR`, else `$SDMR_CACHE_HOME/archivectl`, else `$XDG_CACHE_HOME/archivectl` | `~/.cache/archivectl` |
+The keys of the config file and the directories archivectl keeps, with the default and effect of each, are listed
+in the pages Configuration and Environment of the archivectl documentation; `archivectl list config` prints the
+keys in force. `<name>` is the source's path with its first `/` left out and the others written `__`.
+`ARCHIVECTL_HOST` names this host in archives and filters; by default it is the short host name.
 
 | File | Holds |
 | --- | --- |
