@@ -19,26 +19,22 @@ is stored by its absolute path.
 .PP
 The index holds every regular file of every archive: path, archive,
 host, mtime, size and SHA\-256, from \f[B]borg list
-\-\-json\-lines\f[R].
-It is cached under \f[I]$XDG_STATE_HOME\f[R] and rebuilt from the
-repository when an archive is missing from it, or by \f[B]index\f[R].
-The logical archive is the newest entry of each path for each host.
+\-\-json\-lines\f[R]; it is cached under \f[I]$XDG_STATE_HOME\f[R] and
+rebuilt from the repository when an archive is missing from it, or by
+\f[B]index\f[R].
+The logical archive is the newest entry of each path for each host;
 \f[B]list\f[R] prints it, \f[B]restore\f[R] extracts from it, and
 \f[B]release\f[R] deletes the local files it holds, each only when its
 SHA\-256 equals an index entry.
 A path two hosts stored with different content is restored twice, the
 newest at its name and the other at \f[I]<name>.<host>\f[R].
-With no filter (\f[B]\-\-host\f[R], \f[B]\-\-within\f[R],
-\f[B]\-\-older\f[R], \f[B]\-\-max\f[R] or paths), this host\(aqs
-\f[B]FILTER\f[R] lines in the manifest select.
 .PP
 Records go to standard output, one per line, tab\-separated, the id
 first; messages to standard error.
 Every writing command takes \f[B]\-n\f[R] to only report what it would
-do.
-Run it in the source or below, or name that with \f[B]\-C\f[R].
+do; run it in the source or below, or name that with \f[B]\-C\f[R].
 A file released here stays in the logical archive only while an archive
-holding it is kept: deleting archives can drop it.
+holding it is kept, so deleting archives can drop it.
 .SH EXAMPLES
 .IP
 .EX
@@ -142,8 +138,9 @@ One record per file of the logical archive, the newest each host stored:
 path, host, archive, mtime, size, sha256, and yes when the file here has
 that content, else no.
 Content one host has twice is shown once.
-With no filter, the \f[CR]FILTER\f[R] lines of this host select, or else
+With no filter, this host\(aqs \f[CR]FILTER\f[R] lines select, else
 every file.
+.PP
 archives prints one record per archive, oldest first: number, date,
 size, files, the size deleting it frees, and its comment.
 entries prints the index: path, archive, host, mtime, size, sha256.
@@ -191,11 +188,10 @@ Only number and date, from the cache, without borg.
 Extract the newest version of each file the filters select, whichever
 host stored it, into the source, or the paths given or piped in, as list
 prints them.
-With no filter, the \f[CR]FILTER\f[R] lines of this host select.
-A path two hosts stored with different content is written twice: the
-newest at its name, the other at \f[CR]<name>.<host>\f[R].
-A file here whose content the index does not hold is kept and not
-written over.
+With no filter, this host\(aqs \f[CR]FILTER\f[R] lines select.
+A path two hosts stored with different content is written twice, the
+newest at its name and the other at \f[CR]<name>.<host>\f[R]; a file
+here whose content the index does not hold is kept and not overwritten.
 .PD 0
 .TP 18n
 \f[B]\-n\f[R], \f[B]\-\-dry\-run\f[R]
@@ -387,7 +383,7 @@ The configuration of a backup source, in its directory; see
 The repository of a source, its archives named
 \f[I]<N>_<YYYY\-MM\-DD_HHMMSS>\f[R], the host in the comment.
 \f[I]<name>\f[R] is the source\(aqs path with its leading \f[B]/\f[R]
-left out and every other one written \f[B]__\f[R]:
+left out and every other one written \f[B]__\f[R], so
 \f[I]/srv/data/test\f[R] is kept in \f[I]srv__data__test\f[R].
 .TP
 \f[I]$XDG_STATE_HOME/archivectl/<name>.log\f[R], \f[I]$XDG_STATE_HOME/archivectl/<repo>.sequence\f[R]

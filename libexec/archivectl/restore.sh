@@ -7,10 +7,10 @@ Usage:
 
 Extract the newest version of each file the filters select, whichever
 host stored it, into the source, or the paths given or piped in, as list
-prints them. With no filter, the FILTER lines of this host select. A path
-two hosts stored with different content is written twice: the newest at
-its name, the other at <name>.<host>. A file here whose content the index
-does not hold is kept and not written over.
+prints them. With no filter, this host's FILTER lines select. A path two
+hosts stored with different content is written twice, the newest at its
+name and the other at <name>.<host>; a file here whose content the index
+does not hold is kept and not overwritten.
 
 Options:
   -n, --dry-run     Report what would be extracted and write nothing.

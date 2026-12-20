@@ -33,21 +33,17 @@ paths whatever its home directory, and records the host in the archive's comment
 from outside the source is stored by its absolute path.
 
 The index holds every regular file of every archive: path, archive, host, mtime, size and SHA-256, from **borg list
---json-lines**.
-It is cached under *$XDG_STATE_HOME* and rebuilt from the repository when an archive is missing from it, or by
-**index**.
-The logical archive is the newest entry of each path for each host.
-**list** prints it, **restore** extracts from it, and **release** deletes the local files it holds, each only when its
-SHA-256 equals an index entry.
+--json-lines**; it is cached under *$XDG_STATE_HOME* and rebuilt from the repository when an archive is missing from
+it, or by **index**.
+The logical archive is the newest entry of each path for each host; **list** prints it, **restore** extracts from it,
+and **release** deletes the local files it holds, each only when its SHA-256 equals an index entry.
 A path two hosts stored with different content is restored twice, the newest at its name and the other at
 *<name>.<host>*.
-With no filter (**--host**, **--within**, **--older**, **--max** or paths), this host's **FILTER** lines in the
-manifest select.
 
 Records go to standard output, one per line, tab-separated, the id first; messages to standard error.
-Every writing command takes **-n** to only report what it would do.
-Run it in the source or below, or name that with **-C**.
-A file released here stays in the logical archive only while an archive holding it is kept: deleting archives can
+Every writing command takes **-n** to only report what it would do; run it in the source or below, or name that with
+**-C**.
+A file released here stays in the logical archive only while an archive holding it is kept, so deleting archives can
 drop it.
 
 EXAMPLES
@@ -146,12 +142,14 @@ archivectl list [--human-readable] [--host <h>] [--within <days>d] [--older <day
 | **archivectl list config**
 
 One record per file of the logical archive, the newest each host stored: path, host, archive, mtime, size, sha256, and
-yes when the file here has that content, else no. Content one host has twice is shown once. With no filter, the
-``FILTER`` lines of this host select, or else every file. archives prints one record per archive, oldest first:
-number, date, size, files, the size deleting it frees, and its comment. entries prints the index: path, archive, host,
-mtime, size, sha256. config prints one record per directory archivectl keeps: config, data (the default backup root),
-state (logs, archive numbers, the index) and cache (what list archives ``--cached`` prints), its path, and env, sdmr
-(cache only), xdg or default for its source, then ``HUMAN_READABLE``, its value and source.
+yes when the file here has that content, else no. Content one host has twice is shown once. With no filter, this
+host's ``FILTER`` lines select, else every file.
+
+archives prints one record per archive, oldest first: number, date, size, files, the size deleting it frees, and its
+comment. entries prints the index: path, archive, host, mtime, size, sha256. config prints one record per directory
+archivectl keeps: config, data (the default backup root), state (logs, archive numbers, the index) and cache (what
+list archives ``--cached`` prints), its path, and env, sdmr (cache only), xdg or default for its source, then
+``HUMAN_READABLE``, its value and source.
 
 **--host** *<h>*
    Only the files host ``<h>`` stored.
@@ -192,9 +190,9 @@ archivectl restore [-n] [--to <dir>] [--host <h>] [--within <days>d] [--older <d
 -----------------------------------------------------------------------------------------------------------------
 
 Extract the newest version of each file the filters select, whichever host stored it, into the source, or the paths
-given or piped in, as list prints them. With no filter, the ``FILTER`` lines of this host select. A path two hosts
-stored with different content is written twice: the newest at its name, the other at ``<name>.<host>``. A file here
-whose content the index does not hold is kept and not written over.
+given or piped in, as list prints them. With no filter, this host's ``FILTER`` lines select. A path two hosts stored
+with different content is written twice, the newest at its name and the other at ``<name>.<host>``; a file here whose
+content the index does not hold is kept and not overwritten.
 
 **-n**, **--dry-run**
    Report what would be extracted and write nothing.
@@ -390,7 +388,7 @@ FILES
 
 *$BORG_BACKUP_ROOT/<name>/*
    The repository of a source, its archives named *<N>_<YYYY-MM-DD_HHMMSS>*, the host in the comment.
-   *<name>* is the source's path with its leading **/** left out and every other one written **__**: */srv/data/test*
+   *<name>* is the source's path with its leading **/** left out and every other one written **__**, so */srv/data/test*
    is kept in *srv__data__test*.
 
 *$XDG_STATE_HOME/archivectl/<name>.log*, *$XDG_STATE_HOME/archivectl/<repo>.sequence*
