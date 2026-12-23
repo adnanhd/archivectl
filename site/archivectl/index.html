@@ -55,9 +55,11 @@ rebuilt from the repository when an archive is missing from it, or by
 path for each host; <strong>list</strong> prints it,
 <strong>restore</strong> extracts from it, and <strong>release</strong>
 deletes the local files it holds, each only when its SHA-256 equals an
-index entry. A path two hosts stored with different content is restored
-twice, the newest at its name and the other at
-<em>&lt;name&gt;.&lt;host&gt;</em>.</p>
+index entry. In a tierctl source, a folder named
+<em>tierctl-&lt;tier&gt;</em>, <strong>list entries</strong> and
+<strong>restore</strong> take the ids of
+<em>$XDG_DATA_HOME/tierctl/backup/&lt;tier&gt;.manifest</em>, each
+object as the archive it names holds it.</p>
 <p>Records go to standard output, one per line, tab-separated, the id
 first; messages to standard error. Every writing command takes
 <strong>-n</strong> to only report what it would do; run it in the
@@ -164,7 +166,7 @@ that many days are stored (find <code>-mtime</code>), and
 <strong>archivectl list archives</strong>
 <strong>--cached</strong><br />
 <strong>archivectl list entries</strong>
-[<strong>--human-readable</strong>]<br />
+[<strong>--human-readable</strong>] [<em>&lt;id&gt;</em>...]<br />
 <strong>archivectl list config</strong></div>
 <p>One record per file of the logical archive, the newest each host
 stored: path, host, archive, mtime, size, sha256, and yes when the file
@@ -173,12 +175,13 @@ once. With no filter, this host's <code>FILTER</code> rules select, else
 every file.</p>
 <p>archives prints one record per archive, oldest first: number, date,
 size, files, the size deleting it frees, and its comment. entries prints
-the index: path, archive, host, mtime, size, sha256. config prints one
-record per directory archivectl keeps: config, data (the default backup
-root), state (logs, archive numbers, the index) and cache (what list
-archives <code>--cached</code> prints), its path, and env, sdmr (cache
-only), xdg or default for its source, then <code>HUMAN_READABLE</code>,
-its value and source.</p>
+the index: path, archive, host, mtime, size, sha256; with ids, in a
+tierctl source, their objects' files. config prints one record per
+directory archivectl keeps: config, data (the default backup root),
+state (logs, archive numbers, the index) and cache (what list archives
+<code>--cached</code> prints), its path, and env, sdmr (cache only), xdg
+or default for its source, then <code>HUMAN_READABLE</code>, its value
+and source.</p>
 <dl>
 <dt><strong>--host</strong> <em>&lt;h&gt;</em></dt>
 <dd>
@@ -237,7 +240,8 @@ prints them. With no filter, this host's <code>FILTER</code> rules
 select. A path two hosts stored with different content is written twice,
 the newest at its name and the other at
 <code>&lt;name&gt;.&lt;host&gt;</code>; a file here whose content the
-index does not hold is kept and not overwritten.</p>
+index does not hold is kept and not overwritten. In a tierctl source, a
+<code>&lt;path&gt;</code> that is a tierctl id restores its objects.</p>
 <dl>
 <dt><strong>-n</strong>, <strong>--dry-run</strong></dt>
 <dd>
@@ -443,7 +447,7 @@ in <em>.archivectl</em>, a command asks for it once.</p>
 </dd>
 <dt><strong>XDG_STATE_HOME</strong></dt>
 <dd>
-<p>Where logs, archive numbers and the index go; default
+<p>Logs, archive numbers and the index; default
 <em>~/.local/state</em>.</p>
 </dd>
 <dt><strong>SDMR_CACHE_HOME</strong></dt>
@@ -455,8 +459,8 @@ ignored; <strong>list config</strong> gives it the origin sdmr.</p>
 </dd>
 <dt><strong>ARCHIVECTL_HOST</strong></dt>
 <dd>
-<p>The name this host stores under and filters by; default the short
-host name.</p>
+<p>This host's name in archives and filters; default <strong>hostname
+-s</strong>.</p>
 </dd>
 </dl>
 <h2 id="files">FILES</h2>

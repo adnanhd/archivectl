@@ -48,8 +48,8 @@ These keys are read, each a string:
    environment for a repository on another host.
 
 **SOURCE_DIR**
-   What **store** archives, **restore** extracts into and **release** deletes from, relative to the directory of the
-   file.
+   What **store** archives, **restore** extracts into and **release** deletes from, absolute or relative to the
+   directory of the file.
    Required by those; **init** sets it to **./**.
 
 **KEEP_WITHIN**

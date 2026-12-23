@@ -58,9 +58,9 @@ archivectl list archives --older 90 | archivectl delete -n    # the archives old
 | `list [FILTER...] [--human-readable] [PATH...]` | One record per file of the logical archive: path, host, archive, mtime, size, sha256, and `yes` when the file here has that content, else `no` |
 | `list archives [--human-readable] [--older N] [--newer N] [--first N] [--last N] [--except-last N]` | One record per archive, oldest first: number, date, size, files, the size deleting it frees, comment |
 | `list archives --cached` | The number and date of each archive, from the cache, running no borg |
-| `list entries [--human-readable]` | The index: path, archive, host, mtime, size, sha256 |
+| `list entries [--human-readable] [ID...]` | The index: path, archive, host, mtime, size, sha256; in a tierctl source, of the objects of the ids only |
 | `list config` | The config, data, state and cache directories and `HUMAN_READABLE`, each with where it came from |
-| `restore [-n] [--to DIR] [FILTER...] [PATH...]` | Extract the newest version of each file selected, whichever host stored it, into the source or DIR |
+| `restore [-n] [--to DIR] [FILTER...] [PATH...]` | Extract the newest version of each file selected, whichever host stored it, into the source or DIR; in a tierctl source, a PATH that is an id puts back its objects |
 | `release [-n] [FILTER...] [PATH...]` | Delete the local files the archive holds: those given or piped in, or those this host's view leaves out |
 | `index [-n]` | Build the index again from the repository |
 | `status [--human-readable]` | One record of the source here: source, repository, number of archives, number and date of the newest, bytes it takes |
@@ -96,6 +96,19 @@ A path two hosts stored with different content is restored twice, the newest at 
 A file released here stays in the logical archive only while an archive holding it is kept: deleting or pruning
 archives can drop it.
 
+## tierctl sources
+
+`tierctl backup` stores each tier through its own source, a directory named `tierctl-<tier>`, and records each
+object it stored in its backup manifest, `$XDG_DATA_HOME/tierctl/backup/*.manifest` (`TIERCTL_DATA_DIR` names
+the folder of `backup/` when set): id, address `<tier>/<path>`, sha256, archive number, time. In a tierctl source,
+`list entries ID...` prints the files of each object of the ids, and `restore` takes an id given or piped in where
+it takes a path, and puts back each object of it, both as the archive the manifest names holds it:
+
+```sh
+archivectl -C ~/.config/archivectl/sources/tierctl-results list entries 0_abstract/claim-001
+tierctl list items | archivectl -C ~/.config/archivectl/sources/tierctl-results restore -n
+```
+
 ## Filters
 
 `list`, `restore` and `release` take filters and paths. For `list` and `restore`, with none, this host's `FILTER`
@@ -127,7 +140,7 @@ FILTER = ["laptop path=papers within=30d max=1G", "server1"]
 
 | Key | Effect |
 | --- | --- |
-| `SOURCE_DIR` | What `store` archives, `restore` extracts into and `release` deletes from, relative to the file; `init` sets `./` |
+| `SOURCE_DIR` | What `store` archives, `restore` extracts into and `release` deletes from, absolute or relative to the file; `init` sets `./` |
 | `BORG_REPO` | The repository, a path or an `ssh://` or `user@host:path` URL: `$BORG_BACKUP_ROOT/<name>`, or what `--repo` gave |
 | `BORG_PASSCOMMAND` | The command that prints the passphrase, `pass show archivectl/<name>` as `init` writes it |
 | `BORG_RSH` | What borg runs instead of ssh; `init` keeps the one set in its environment for a repository on another host |
@@ -155,6 +168,7 @@ keys in force. `<name>` is the source's path with its first `/` left out and the
 | `<state directory>/<repo>.lock` | The lock of the repository, which every command that reads or writes it holds |
 | `$XDG_STATE_HOME/archivectl/<repo>.index/<archive>.tsv` | The index entries of an archive; removing them is always safe |
 | `<cache directory>/<repo>.tsv` | The number and date of each archive, which `list archives --cached` prints and the completions offer |
+| `$XDG_DATA_HOME/tierctl/backup/*.manifest` | What `tierctl backup` stored, which a tierctl source reads ids from |
 | `$PASSWORD_STORE_DIR/archivectl/<name>.gpg` | The passphrase, `~/.password-store` being the default store |
 
 Without `BORG_PASSPHRASE` or `BORG_PASSCOMMAND`, here or in `.archivectl`, a command asks for the passphrase once.
@@ -219,7 +233,8 @@ Every test runs with its own `HOME`, state, backup root, Borg base directory and
 
 The tests check that `restore`, `release` and `delete` read back what `list` prints, that `-n` writes nothing, that
 `release` never deletes a file whose SHA-256 differs or is not in the index, the filters, the two-host name
-collision, that a rebuilt index equals the cached one, and that the help matches the code.
+collision, that a rebuilt index equals the cached one, that `list entries` and `restore` of a tierctl id act on the
+archive its manifest names, and that the help matches the code.
 
 `docs/archivectl.rst` is the one source of the man page and the site. `gen-docs.py` writes the synopsis, the commands
 and the common options in it from the source, between the `.. @generated` and `.. @end` lines; the rest is by hand.

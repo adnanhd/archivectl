@@ -6,7 +6,7 @@ Usage:
   archivectl list [--human-readable] [--host <h>] [--within <days>d] [--older <days>d] [--max <size>] [<path>...]
   archivectl list archives [--human-readable] [--older N] [--newer N] [--first N] [--last N] [--except-last N]
   archivectl list archives --cached
-  archivectl list entries [--human-readable]
+  archivectl list entries [--human-readable] [<id>...]
   archivectl list config
 
 One record per file of the logical archive, the newest each host
@@ -17,9 +17,10 @@ once. With no filter, this host's FILTER rules select, else every file.
 archives prints one record per archive, oldest
 first: number, date, size, files, the size deleting it frees, and its
 comment. entries prints the index: path, archive, host, mtime, size,
-sha256. config prints one record per directory archivectl keeps: config,
-data (the default backup root), state (logs, archive numbers, the index)
-and cache (what list archives --cached prints), its path, and env, sdmr
+sha256; with ids, in a tierctl source, their objects' files. config
+prints one record per directory archivectl keeps: config, data (the
+default backup root), state (logs, archive numbers, the index) and cache
+(what list archives --cached prints), its path, and env, sdmr
 (cache only), xdg or default for its source, then HUMAN_READABLE, its
 value and source.
 
@@ -66,11 +67,16 @@ run() {
             ;;
         entries)
             shift
-            human_option "list entries" "$@"
+            entries_options "$@"
             units borg "$HUMAN_FLAG"
             enter_repository BORG_REPO
-            index_entries | in_units 5
-            return
+            [ ${#ENTRY_IDS[@]} -gt 0 ] || { index_entries | in_units 5; return; }
+            take_ids true "${ENTRY_IDS[@]}"
+            missing_ids "list entries" ${WORDS[@]+"${WORDS[@]}"} || status=1
+            [ -n "$ID_ROWS" ] || return "$status"
+            entries=$(index_entries)
+            id_entries <<<"$entries" | in_units 5 || status=1
+            return "$status"
             ;;
         config)
             shift
@@ -116,6 +122,22 @@ run() {
     [ -n "$entries" ] || return "$status"
     view <<<"$entries" | select_rows "${CLAUSES[@]}" | with_local | in_units 5
     return "$status"
+}
+
+# entries_options ARG...: HUMAN_FLAG=true with --human-readable, -h prints
+# the help, ENTRY_IDS the other arguments; an unknown option is refused
+# naming the nearest
+entries_options() {
+    HUMAN_FLAG=false ENTRY_IDS=()
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --human-readable) HUMAN_FLAG=true ;;
+            -h|--help) show_help ;;
+            -*) die "list entries: unknown argument '$1'$(spelling_hint "$1" --human-readable -h --help)" $EXIT_INVALID_ARGS ;;
+            *) ENTRY_IDS+=("$1") ;;
+        esac
+        shift
+    done
 }
 
 # with_local: each view row read on stdin with yes or no after it, yes

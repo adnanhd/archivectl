@@ -74,7 +74,7 @@ run() {
         elif [ "$DRY_RUN" = true ]; then
             say "would release $(raw "$path")"
         else
-            rm -f -- "$REPO_ROOT/$SOURCE_DIR/$(raw "$path")"
+            rm -f -- "$(source_root)/$(raw "$path")"
             say "released $(raw "$path")"
         fi
     done <<<"$candidates"
@@ -85,6 +85,6 @@ run() {
 # writes them, but the configuration and ignore files and what a restore
 # extracts into its scratch directory
 local_files() {
-    ( cd -- "$REPO_ROOT/$SOURCE_DIR" && find . -name '.archivectl-restore.*' -prune -o -type f -print0 ) |
+    ( cd -- "$(source_root)" && find . -name '.archivectl-restore.*' -prune -o -type f -print0 ) |
         LC_ALL=C awk -v RS='\0' "$AWK_ESCAPE"'{ sub(/^\.\//, ""); if ($0 !~ /(^|\/)\.archivectl(ignore)?$/) print esc($0) }'
 }

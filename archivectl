@@ -76,7 +76,7 @@ usage: archivectl [-C <dir>] <command> [<options>]
   include [-n] <path>...        add paths that store archives
   exclude [-n] <path>...        add paths that store leaves out
   store [-n] [--stats]          store the included files as an archive
-  list [archives | entries] [<filter>...]
+  list [archives | entries [<id>...]] [<filter>...]
                                 print each file of the logical archive
   restore [-n] [--to <dir>] [<filter>...] [<path>...]
                                 extract the newest version of files

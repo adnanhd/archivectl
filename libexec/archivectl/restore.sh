@@ -10,7 +10,8 @@ host stored it, into the source, or the paths given or piped in, as list
 prints them. With no filter, this host's FILTER rules select. A path two
 hosts stored with different content is written twice, the newest at its
 name and the other at <name>.<host>; a file here whose content the index
-does not hold is kept and not overwritten.
+does not hold is kept and not overwritten. In a tierctl source, a <path>
+that is a tierctl id restores its objects.
 
 Options:
   -n, --dry-run     Report what would be extracted and write nothing.
@@ -24,8 +25,8 @@ HELP
 }
 
 run() {
-    local cwd plan status=0
-    local -a rest=()
+    local cwd plan rows status=0
+    local -a rest=() words=()
     cwd=$(pwd)
     PROGRESS=restore PIPED=false DRY_RUN=false TARGET=""
     MODULE_OPTIONS=(-n --dry-run --to)
@@ -46,22 +47,50 @@ run() {
     read_paths "${FILTER_ARGS[@]}"
     enter_repository SOURCE_DIR BORG_REPO
     this_host
+    # the words tierctl's manifests record as ids name objects, the others paths
+    if [ "$PIPED" = true ]; then
+        mapfile -t words <<<"$PATHS"
+        take_ids false ${words[@]+"${words[@]}"}
+        PATHS=$(printf '%s\n' ${WORDS[@]+"${WORDS[@]}"} | sed '/^$/d')
+    else
+        take_ids true ${FILTER_ARGS[@]+"${FILTER_ARGS[@]}"}
+        FILTER_ARGS=(${WORDS[@]+"${WORDS[@]}"})
+    fi
     [ ${#FILTER_ARGS[@]} -eq 0 ] || PATHS=$(source_paths "$cwd" "${FILTER_ARGS[@]}")
-    [ "$PIPED" = false ] || [ -n "$PATHS" ] || return 0
-    TARGET="${TARGET:-$(realpath -m -- "$REPO_ROOT/$SOURCE_DIR")}"
+    [ "$PIPED" = false ] || [ -n "$PATHS" ] || [ ${#IDS[@]} -gt 0 ] || return 0
+    TARGET="${TARGET:-$(source_root)}"
     # one run writes the target at a time, and no store reads it meanwhile
     if [ "$DRY_RUN" = true ]; then hold_tree "$TARGET" read; else hold_tree "$TARGET"; fi
     ENTRIES=$(index_entries)
     if [ "$PIPED" = false ] && [ -n "$PATHS" ]; then
         # a path under which the index has no file is said, and the others are restored
         drop_missing "the archive" "$ENTRIES" || status=1
-        [ -n "$PATHS" ] || return "$status"
+        [ -n "$PATHS" ] || [ ${#IDS[@]} -gt 0 ] || return "$status"
     fi
-    given_clause
-    plan=$(view <<<"$ENTRIES" | select_rows "${CLAUSES[@]}" | targets)
+    rows=""
+    if [ -n "$PATHS" ] || [ ${#IDS[@]} -eq 0 ]; then
+        given_clause
+        rows=$(view <<<"$ENTRIES" | select_rows "${CLAUSES[@]}")
+    fi
+    if [ ${#IDS[@]} -gt 0 ]; then
+        rows+=$'\n'$(id_rows) || status=1
+    fi
+    plan=$(sed '/^$/d' <<<"$rows" | LC_ALL=C awk '!seen[$0]++' | LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k4,4r -k2,2 | targets)
     [ -n "$plan" ] || return "$status"
     [ "$DRY_RUN" = true ] || open_log
     extract_plan "$plan"
+    return "$status"
+}
+
+# id_rows: the view rows of the files of the objects of ID_ROWS, as the
+# archive each names holds them, that the filter options select; the status
+# is 1 when an archive holds no file of one
+id_rows() {
+    local rows clause status=0
+    rows=$(id_entries <<<"$ENTRIES" | LC_ALL=C awk -F '\t' -v OFS='\t' '{ print $1, $3, $2, $4, $5, $6 }') || status=1
+    clause=$(filter_clause)
+    [ -z "$clause" ] || [ -z "$rows" ] || rows=$(select_rows "$clause" <<<"$rows")
+    [ -z "$rows" ] || printf '%s\n' "$rows"
     return "$status"
 }
 

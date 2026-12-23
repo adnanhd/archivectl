@@ -189,7 +189,7 @@ bytes_of() {
 source_paths() {
     local cwd="$1" source path relative
     shift
-    source=$(realpath -m -- "$REPO_ROOT/$SOURCE_DIR")
+    source=$(source_root)
     for path in "$@"; do
         [[ "$path" == /* ]] || path="$cwd/$path"
         relative=$(realpath -m --relative-to="$source" -- "$path")
@@ -319,12 +319,9 @@ host_clauses() {
 # given_clause: CLAUSES, the one clause of the filter options and the paths
 # read, or else the FILTER rules of this host, or else everything
 given_clause() {
-    local clause=""
-    [ -z "$FILTER_HOST" ] || clause+="host=$FILTER_HOST"$'\n'
-    [ -z "$FILTER_WITHIN" ] || clause+="within=$FILTER_WITHIN"$'\n'
-    [ -z "$FILTER_OLDER" ] || clause+="older=$FILTER_OLDER"$'\n'
-    [ -z "$FILTER_MAX" ] || clause+="max=$FILTER_MAX"$'\n'
-    [ -z "$PATHS" ] || clause+="$PATHS"$'\n'
+    local clause
+    clause=$(filter_clause)
+    [ -z "$PATHS" ] || clause+="${clause:+$'\n'}$PATHS"
     if [ -n "$clause" ]; then
         CLAUSES=("$clause")
         return
@@ -333,16 +330,30 @@ given_clause() {
     [ ${#CLAUSES[@]} -gt 0 ] || CLAUSES=("")
 }
 
+# filter_clause: the clause of the filter options alone, empty without one
+filter_clause() {
+    [ -z "$FILTER_HOST" ] || printf 'host=%s\n' "$FILTER_HOST"
+    [ -z "$FILTER_WITHIN" ] || printf 'within=%s\n' "$FILTER_WITHIN"
+    [ -z "$FILTER_OLDER" ] || printf 'older=%s\n' "$FILTER_OLDER"
+    [ -z "$FILTER_MAX" ] || printf 'max=%s\n' "$FILTER_MAX"
+}
+
 # raw PATH: PATH as esc wrote it, with its own bytes
 raw() {
     printf '%b' "$1"
+}
+
+# source_root: the source, SOURCE_DIR as written when absolute, else below
+# REPO_ROOT
+source_root() {
+    ( cd -- "$REPO_ROOT" && realpath -m -- "$SOURCE_DIR" )
 }
 
 # local_sha256 PATH: the SHA-256 of the regular file PATH, raw, in the
 # source; nothing for a path that is no regular file
 local_sha256() {
     local file
-    file="$REPO_ROOT/$SOURCE_DIR/$(raw "$1")"
+    file="$(source_root)/$(raw "$1")"
     [ -f "$file" ] && [ ! -L "$file" ] || return 0
     sha256sum <"$file" | cut -c1-64
 }
@@ -373,4 +384,109 @@ set_manifest() {
         mv -f -- "$tmp" "$CONFIG"
         say "added $(escaped "$path") to $add of $REPO_ROOT/$CONFIG"
     done < <(OUTSIDE=absolute source_paths "$cwd" "$@")
+}
+
+# A tierctl source is the one tierctl backs up a tier through, its folder
+# named tierctl-<tier> as tierctl's archive_source names it by default.
+# tierctl backup keeps a manifest of what it stored in its data directory,
+# backup/*.manifest, a header and then one row per object: id, address
+# (<tier>/<path>), sha256, the number of the archive that took it, and time,
+# each field as esc writes it.
+readonly TIERCTL_MANIFEST_HEADER=$'id\taddress\tsha256\tarchive\ttime'
+
+# source_tier: TIER, the tier of a tierctl source; empty for any other
+source_tier() {
+    TIER=""
+    [[ "${REPO_ROOT##*/}" != tierctl-?* ]] || TIER="${REPO_ROOT##*/tierctl-}"
+}
+
+# manifest_rows: "id<TAB>number<TAB>path" of each object the manifests
+# record in TIER, the newest archive of each id and address, the path below
+# the tier, by id; a file whose header is not a manifest's is said and
+# left out
+manifest_rows() {
+    [ -n "$TIER" ] || return 0
+    set -- "$(PROG=tierctl tool_dir data)/backup"/*.manifest
+    [ -f "$1" ] || return 0
+    TIER="$TIER" HEADER="$TIERCTL_MANIFEST_HEADER" PROG="$PROG" LC_ALL=C awk -F '\t' -v OFS='\t' '
+        FNR == 1 {
+            if ($0 != ENVIRON["HEADER"]) { print ENVIRON["PROG"] ": " FILENAME ": no tierctl backup manifest" > "/dev/stderr"; nextfile }
+            next
+        }
+        index($2, ENVIRON["TIER"] "/") == 1 && $4 ~ /^[0-9]+$/ {
+            k = $1 SUBSEP $2
+            if (!(k in num) || $4 + 0 > num[k]) { num[k] = $4 + 0; row[k] = $1 OFS ($4 + 0) OFS substr($2, length(ENVIRON["TIER"]) + 2) }
+        }
+        END { for (k in row) print row[k] }' "$@" | LC_ALL=C sort
+}
+
+# take_ids ESCAPE WORD...: of the WORDs, IDS, those the manifests record as
+# ids of an object in TIER, and WORDS the others, in order; ID_ROWS the
+# manifest rows of IDS. With ESCAPE=true a WORD is compared as esc writes
+# it, else as it is.
+take_ids() {
+    local escape="$1" rows word key found
+    shift
+    IDS=() WORDS=() ID_ROWS=""
+    source_tier
+    rows=$(manifest_rows)
+    for word in "$@"; do
+        found=""
+        if [ -n "$rows" ]; then
+            key=$word
+            [ "$escape" = false ] || key=$(escaped "$word")
+            found=$(W="$key" LC_ALL=C awk -F '\t' '$1 "" == ENVIRON["W"] ""' <<<"$rows")
+        fi
+        if [ -n "$found" ]; then
+            IDS+=("$word")
+            ID_ROWS+="$found"$'\n'
+        else
+            WORDS+=("$word")
+        fi
+    done
+    ID_ROWS=$(LC_ALL=C awk '!seen[$0]++' <<<"$ID_ROWS")
+}
+
+# missing_ids WHAT WORD...: says on stderr that no manifest records each
+# WORD as an id of TIER, with the nearest id, or that this source is no
+# tierctl source; returns 1 when there is a WORD
+missing_ids() {
+    local what="$1" word
+    shift
+    [ $# -gt 0 ] || return 0
+    local -a known=()
+    [ -z "$TIER" ] || mapfile -t known < <(manifest_rows | cut -f1 | LC_ALL=C sort -u)
+    for word in "$@"; do
+        if [ -z "$TIER" ]; then
+            echo "$PROG: $what: no id $word: $REPO_ROOT is no tierctl source, a folder named tierctl-<tier>" >&2
+        else
+            echo "$PROG: $what: no object of id $word in the tierctl manifests of $TIER$(spelling_hint "$word" \
+                ${known[@]+"${known[@]}"})" >&2
+        fi
+    done
+    return 1
+}
+
+# id_entries: the index entries read on stdin that hold the objects of
+# ID_ROWS, those of each one's archive at or below its path; an object its
+# archive holds no file of is said on stderr, and the status is then 1
+id_entries() {
+    ROWS="$ID_ROWS" PROG="$PROG" LC_ALL=C awk -F '\t' '
+        BEGIN {
+            n = split(ENVIRON["ROWS"], r, "\n")
+            for (i = 1; i <= n; i++) { split(r[i], f, "\t"); id[i] = f[1]; num[i] = f[2]; path[i] = f[3] }
+        }
+        {
+            a = substr($2, 1, index($2, "_") - 1) + 0; hit = 0
+            for (i = 1; i <= n; i++)
+                if (a == num[i] && ($1 "" == path[i] "" || index($1, path[i] "/") == 1)) { held[i] = 1; hit = 1 }
+            if (hit && !seen[$0]++) print
+        }
+        END {
+            for (i = 1; i <= n; i++) if (!held[i]) {
+                print ENVIRON["PROG"] ": " id[i] ": archive " num[i] ", which its manifest names, holds no file at " path[i] > "/dev/stderr"
+                status = 1
+            }
+            exit status
+        }'
 }

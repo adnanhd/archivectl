@@ -26,8 +26,10 @@ The logical archive is the newest entry of each path for each host;
 \f[B]list\f[R] prints it, \f[B]restore\f[R] extracts from it, and
 \f[B]release\f[R] deletes the local files it holds, each only when its
 SHA\-256 equals an index entry.
-A path two hosts stored with different content is restored twice, the
-newest at its name and the other at \f[I]<name>.<host>\f[R].
+In a tierctl source, a folder named \f[I]tierctl\-<tier>\f[R], \f[B]list
+entries\f[R] and \f[B]restore\f[R] take the ids of
+\f[I]$XDG_DATA_HOME/tierctl/backup/<tier>.manifest\f[R], each object as
+the archive it names holds it.
 .PP
 Records go to standard output, one per line, tab\-separated, the id
 first; messages to standard error.
@@ -129,6 +131,7 @@ Sizes in IEC units in a pipe too, as 822G.
 .P
 .PD
 \f[B]archivectl list entries\f[R] [\f[B]\-\-human\-readable\f[R]]
+[\f[I]<id>\f[R]...]
 .PD 0
 .P
 .PD
@@ -143,7 +146,8 @@ every file.
 .PP
 archives prints one record per archive, oldest first: number, date,
 size, files, the size deleting it frees, and its comment.
-entries prints the index: path, archive, host, mtime, size, sha256.
+entries prints the index: path, archive, host, mtime, size, sha256; with
+ids, in a tierctl source, their objects\(aq files.
 config prints one record per directory archivectl keeps: config, data
 (the default backup root), state (logs, archive numbers, the index) and
 cache (what list archives \f[CR]\-\-cached\f[R] prints), its path, and
@@ -192,6 +196,8 @@ With no filter, this host\(aqs \f[CR]FILTER\f[R] rules select.
 A path two hosts stored with different content is written twice, the
 newest at its name and the other at \f[CR]<name>.<host>\f[R]; a file
 here whose content the index does not hold is kept and not overwritten.
+In a tierctl source, a \f[CR]<path>\f[R] that is a tierctl id restores
+its objects.
 .PD 0
 .TP 18n
 \f[B]\-n\f[R], \f[B]\-\-dry\-run\f[R]
@@ -359,7 +365,7 @@ What borg runs instead of ssh; \f[B]init\f[R] keeps it in
 \f[I].archivectl\f[R].
 .TP
 \f[B]XDG_STATE_HOME\f[R]
-Where logs, archive numbers and the index go; default
+Logs, archive numbers and the index; default
 \f[I]\(ti/.local/state\f[R].
 .TP
 \f[B]SDMR_CACHE_HOME\f[R]
@@ -369,8 +375,8 @@ cache directory is \f[I]$SDMR_CACHE_HOME/archivectl\f[R] unless
 ignored; \f[B]list config\f[R] gives it the origin sdmr.
 .TP
 \f[B]ARCHIVECTL_HOST\f[R]
-The name this host stores under and filters by; default the short host
-name.
+This host\(aqs name in archives and filters; default \f[B]hostname
+\-s\f[R].
 .PD
 .SH FILES
 .PD 0

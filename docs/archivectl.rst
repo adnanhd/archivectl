@@ -37,8 +37,8 @@ The index holds every regular file of every archive: path, archive, host, mtime,
 it, or by **index**.
 The logical archive is the newest entry of each path for each host; **list** prints it, **restore** extracts from it,
 and **release** deletes the local files it holds, each only when its SHA-256 equals an index entry.
-A path two hosts stored with different content is restored twice, the newest at its name and the other at
-*<name>.<host>*.
+In a tierctl source, a folder named *tierctl-<tier>*, **list entries** and **restore** take the ids of
+*$XDG_DATA_HOME/tierctl/backup/<tier>.manifest*, each object as the archive it names holds it.
 
 Records go to standard output, one per line, tab-separated, the id first; messages to standard error.
 Every writing command takes **-n** to only report what it would do; run it in the source or below, or name that with
@@ -138,7 +138,7 @@ archivectl list [--human-readable] [--host <h>] [--within <days>d] [--older <day
 
 | **archivectl list archives** [**--human-readable**] [**--older** *N*] [**--newer** *N*] [**--first** *N*] [**--last** *N*] [**--except-last** *N*]
 | **archivectl list archives** **--cached**
-| **archivectl list entries** [**--human-readable**]
+| **archivectl list entries** [**--human-readable**] [*<id>*...]
 | **archivectl list config**
 
 One record per file of the logical archive, the newest each host stored: path, host, archive, mtime, size, sha256, and
@@ -146,10 +146,10 @@ yes when the file here has that content, else no. Content one host has twice is 
 host's ``FILTER`` rules select, else every file.
 
 archives prints one record per archive, oldest first: number, date, size, files, the size deleting it frees, and its
-comment. entries prints the index: path, archive, host, mtime, size, sha256. config prints one record per directory
-archivectl keeps: config, data (the default backup root), state (logs, archive numbers, the index) and cache (what
-list archives ``--cached`` prints), its path, and env, sdmr (cache only), xdg or default for its source, then
-``HUMAN_READABLE``, its value and source.
+comment. entries prints the index: path, archive, host, mtime, size, sha256; with ids, in a tierctl source, their
+objects' files. config prints one record per directory archivectl keeps: config, data (the default backup root), state
+(logs, archive numbers, the index) and cache (what list archives ``--cached`` prints), its path, and env, sdmr (cache
+only), xdg or default for its source, then ``HUMAN_READABLE``, its value and source.
 
 **--host** *<h>*
    Only the files host ``<h>`` stored.
@@ -192,7 +192,8 @@ archivectl restore [-n] [--to <dir>] [--host <h>] [--within <days>d] [--older <d
 Extract the newest version of each file the filters select, whichever host stored it, into the source, or the paths
 given or piped in, as list prints them. With no filter, this host's ``FILTER`` rules select. A path two hosts stored
 with different content is written twice, the newest at its name and the other at ``<name>.<host>``; a file here whose
-content the index does not hold is kept and not overwritten.
+content the index does not hold is kept and not overwritten. In a tierctl source, a ``<path>`` that is a tierctl id
+restores its objects.
 
 **-n**, **--dry-run**
    Report what would be extracted and write nothing.
@@ -371,14 +372,14 @@ ENVIRONMENT
    What borg runs instead of ssh; **init** keeps it in *.archivectl*.
 
 **XDG_STATE_HOME**
-   Where logs, archive numbers and the index go; default *~/.local/state*.
+   Logs, archive numbers and the index; default *~/.local/state*.
 
 **SDMR_CACHE_HOME**
    The base of every SDM&R tool's cache folder, an absolute path: the cache directory is *$SDMR_CACHE_HOME/archivectl*
    unless **ARCHIVECTL_CACHE_DIR** names it, and a relative value is ignored; **list config** gives it the origin sdmr.
 
 **ARCHIVECTL_HOST**
-   The name this host stores under and filters by; default the short host name.
+   This host's name in archives and filters; default **hostname -s**.
 
 FILES
 =====
