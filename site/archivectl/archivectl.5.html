@@ -42,9 +42,10 @@ directory it is to back up. Every other command of
 directory or its parents, changes into the directory that holds it, and
 reads it as a TOML 1.0.0 file without tables, with Python's
 <strong>tomllib</strong> (Python 3.11 or later). Nothing in the file is
-run or expanded. A file that is not TOML, or that sets a key other than
-the ones below, ends the command with status 3; for an unknown key the
-nearest one is named.</p>
+run or expanded.</p>
+<p>A file that is not TOML, or that sets a key other than the ones
+below, ends the command with status 3; for an unknown key the nearest
+one is named.</p>
 <p>These keys are read, each a string:</p>
 <dl>
 <dt><strong>BORG_REPO</strong></dt>

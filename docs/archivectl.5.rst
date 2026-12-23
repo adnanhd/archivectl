@@ -28,6 +28,7 @@ Every other command of **archivectl**\ (1) finds the nearest one in the current 
 the directory that holds it, and reads it as a TOML 1.0.0 file without tables, with Python's **tomllib** (Python 3.11 or
 later).
 Nothing in the file is run or expanded.
+
 A file that is not TOML, or that sets a key other than the ones below, ends the command with status 3; for an unknown
 key the nearest one is named.
 
