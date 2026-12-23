@@ -132,7 +132,7 @@ store_passphrase() {
     cd "$REPO_ROOT"
     [ "$DRY_RUN" = true ] || hold_config
     require_config "$CONFIG" BORG_REPO
-    if grep -q '^BORG_PASSCOMMAND=' "$CONFIG"; then
+    if [ -n "$(config_value BORG_PASSCOMMAND)" ]; then
         say "$REPO_ROOT/$CONFIG sets BORG_PASSCOMMAND already."
         return 0
     fi
@@ -146,7 +146,7 @@ store_passphrase() {
     read_passphrase "$BORG_REPO"
     check_passphrase "$BORG_REPO"
     keep_passphrase
-    printf 'BORG_PASSCOMMAND=%q\n' "pass show $(quoted "$entry")" >>"$CONFIG"
+    config_python line BORG_PASSCOMMAND "pass show $(quoted "$entry")" >>"$CONFIG"
     say "$REPO_ROOT/$CONFIG reads it from there"
 }
 

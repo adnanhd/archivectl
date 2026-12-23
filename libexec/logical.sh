@@ -289,7 +289,7 @@ select_rows() {
     done | LC_ALL=C awk '!seen[$0]++' | LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k4,4r -k2,2
 }
 
-# host_clauses HOST: CLAUSES, the clauses of the FILTER lines of the
+# host_clauses HOST: CLAUSES, the clauses of the FILTER rules of the
 # manifest for HOST, "<host> path=P within=30d max=1G", path given any
 # number of times
 host_clauses() {
@@ -317,7 +317,7 @@ host_clauses() {
 }
 
 # given_clause: CLAUSES, the one clause of the filter options and the paths
-# read, or else the FILTER lines of this host, or else everything
+# read, or else the FILTER rules of this host, or else everything
 given_clause() {
     local clause=""
     [ -z "$FILTER_HOST" ] || clause+="host=$FILTER_HOST"$'\n'
@@ -347,29 +347,30 @@ local_sha256() {
     sha256sum <"$file" | cut -c1-64
 }
 
-# set_manifest ADD DROP CWD PATH...: in the manifest, add the line
-# ADD+=(PATH) and drop DROP+=(PATH) for each PATH, given relative to CWD,
-# written relative to the source or, outside it, absolute; with
-# DRY_RUN=true only report it
+# set_manifest ADD DROP CWD PATH...: in the manifest, add each PATH, given
+# relative to CWD, to the array ADD and drop it from the array DROP, written
+# relative to the source or, outside it, absolute; with DRY_RUN=true only
+# report it
 set_manifest() {
-    local add="$1" drop="$2" cwd="$3" path line other tmp
+    local add="$1" drop="$2" cwd="$3" path new tmp
     shift 3
     [ $# -gt 0 ] || return 0
     [ "$DRY_RUN" = true ] || hold_config
     while IFS= read -r path; do
         path=$(raw "$path")
-        line=$(printf '%s+=(%q)' "$add" "$path")
-        other=$(printf '%s+=(%q)' "$drop" "$path")
-        if grep -qxF -- "$line" "$CONFIG"; then
+        new=$(config_python edit "$CONFIG" "$add" "$drop" "$path" && printf .) ||
+            die "cannot add $(escaped "$path") to $add of $REPO_ROOT/$CONFIG." $EXIT_CONFIG_ERROR
+        new=${new%.}
+        if [ -z "$new" ]; then
             continue
         elif [ "$DRY_RUN" = true ]; then
-            say "would add $line to $REPO_ROOT/$CONFIG"
+            say "would add $(escaped "$path") to $add of $REPO_ROOT/$CONFIG"
             continue
         fi
         tmp=$(mktemp "$CONFIG.XXXXXX")
-        { grep -vxF -- "$other" "$CONFIG" || true; printf '%s\n' "$line"; } >"$tmp"
+        printf '%s' "$new" >"$tmp"
         chmod --reference="$CONFIG" "$tmp"
         mv -f -- "$tmp" "$CONFIG"
-        say "added $line to $REPO_ROOT/$CONFIG"
+        say "added $(escaped "$path") to $add of $REPO_ROOT/$CONFIG"
     done < <(OUTSIDE=absolute source_paths "$cwd" "$@")
 }

@@ -20,7 +20,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from conftest import CONFIG, IGNORE, ROOT, TOOL, Sandbox, options_table
+from conftest import CONFIG, IGNORE, ROOT, TOOL, Sandbox, options_table, set_toml
 
 # a record of list: number, date, size
 RECORD = re.compile(r"([1-9]\d*)\t(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)\t(\d+)\t(\d+)\t(\d+)\t(.*)")
@@ -156,7 +156,7 @@ def test_a_typo_of_each_command_names_it() -> None:
 def test_a_misspelt_key_is_a_configuration_error_naming_the_nearest_key(sandbox: Sandbox) -> None:
     sandbox.populate()
     config = sandbox.source / CONFIG
-    config.write_text(config.read_text() + "SOURCE_DRI=./plain\n")
+    config.write_text(config.read_text() + "SOURCE_DRI = \"./plain\"\n")
     before = sandbox.state()
     for args in (["list"], ["list", "archives"], ["store"], ["delete", "1"], ["status"], ["include", "plain"]):
         result = sandbox.run(*args)
@@ -168,8 +168,7 @@ def test_a_misspelt_key_is_a_configuration_error_naming_the_nearest_key(sandbox:
 def test_a_misspelt_filter_word_names_the_nearest(sandbox: Sandbox) -> None:
     sandbox.env["ARCHIVECTL_HOST"] = "ha"
     sandbox.populate()
-    with open(sandbox.source / CONFIG, "a") as config:
-        config.write("FILTER+=('ha withn=30d')\n")
+    set_toml(sandbox.source / CONFIG, FILTER=["ha withn=30d"])
     result = sandbox.run("list")
     assert (result.returncode, result.stdout) == (3, "")
     assert result.stderr == (f"{TOOL.name}: {CONFIG}: 'withn=30d' in 'ha withn=30d' is not path=, within= or max=; "
@@ -234,7 +233,7 @@ def test_initialise_is_init(sandbox: Sandbox) -> None:
     sandbox.run_ok("initialise", "-n")
     assert not (sandbox.source / CONFIG).exists()
     sandbox.run_ok("initialise")
-    assert (sandbox.source / CONFIG).read_text().count("BORG_REPO=") == 1
+    assert (sandbox.source / CONFIG).read_text().count("BORG_REPO =") == 1
 
 
 def test_writes_are_logged_under_the_state_directory(sandbox: Sandbox) -> None:
@@ -533,8 +532,7 @@ def test_files_borg_could_not_read_are_named_with_their_own_bytes(sandbox: Sandb
 def test_a_source_borg_cannot_enter_is_reported_as_such(sandbox: Sandbox) -> None:
     sandbox.initialise()
     (sandbox.source / "closed").mkdir(mode=0o600)
-    with open(sandbox.source / CONFIG, "a") as config:
-        config.write("SOURCE_DIR=./closed\n")
+    set_toml(sandbox.source / CONFIG, SOURCE_DIR="./closed")
     result = sandbox.run("store")
     assert (result.returncode, result.stdout) == (1, "")
     assert "no directory ./closed it can read" in result.stderr and "borg status" not in result.stderr
@@ -878,7 +876,7 @@ def test_storage_goes_under_the_configured_root_else_the_data_directory(sandbox:
     assert says.format(sandbox.home / ".local/share/archivectl") in sandbox.run_ok("init", "-n").stderr
     config = sandbox.home / ".config/archivectl/config"
     config.parent.mkdir(parents=True)
-    config.write_text(f"BORG_BACKUP_ROOT={shlex.quote(str(sandbox.backups))}\n")
+    set_toml(config, BORG_BACKUP_ROOT=str(sandbox.backups))
     assert says.format(sandbox.backups) in sandbox.run_ok("init", "-n").stderr
     sandbox.env["BORG_BACKUP_ROOT"] = str(sandbox.root / "env")
     assert says.format(sandbox.root / "env") in sandbox.run_ok("init", "-n").stderr
@@ -966,7 +964,7 @@ def test_sizes_are_in_iec_units_on_a_terminal_and_with_human_readable(sandbox: S
     assert sorted_column(units, "h") == [iec(int(n)) for n in sorted_column(entries, "n")]
     config = sandbox.home / ".config" / "archivectl" / "config"
     config.parent.mkdir(parents=True, exist_ok=True)
-    config.write_text("HUMAN_READABLE=false\n")
+    config.write_text("HUMAN_READABLE = false\n")
     for args, _ in SIZED:
         assert on_terminal(sandbox, *args) == sandbox.run_ok(*args).stdout, args
     assert sandbox.run_ok("list", "config").stdout.endswith("HUMAN_READABLE\tfalse\tconfig\n")
@@ -982,11 +980,11 @@ def test_a_misspelt_human_readable_option_key_or_value_names_the_nearest(sandbox
         assert (result.returncode, result.stdout) == (2, "") and "did you mean --human-readable?" in result.stderr, args
     config = sandbox.home / ".config" / "archivectl" / "config"
     config.parent.mkdir(parents=True, exist_ok=True)
-    config.write_text("HUMAN_READABLE=ture\n")
+    config.write_text('HUMAN_READABLE = "ture"\n')
     result = sandbox.run("status")
     assert (result.returncode, result.stdout) == (3, "")
     assert f"{config}: HUMAN_READABLE cannot be 'ture'; did you mean true?" in result.stderr
-    config.write_text("HUMAN_REDABLE=false\n")
+    config.write_text("HUMAN_REDABLE = false\n")
     result = sandbox.run("list", "config")
     assert (result.returncode, result.stdout) == (3, "")
     assert f"{config}: unknown key HUMAN_REDABLE; did you mean HUMAN_READABLE?" in result.stderr
@@ -1104,9 +1102,8 @@ def test_store_within_leaves_out_the_exclude_paths_as_written_and_takes_any_file
         (sandbox.source / name).write_text("x\n")
     sandbox.run_ok("exclude", "skip[1]", "a*b")
     stored = []
-    for within in ("", "STORE_WITHIN=1\n"):
-        with (sandbox.source / CONFIG).open("a") as config:
-            config.write(within)
+    for within in ({}, {"STORE_WITHIN": "1"}):
+        set_toml(sandbox.source / CONFIG, **within)
         sandbox.run_ok("store")
         listed = subprocess.run(["borg", "list", "--json-lines", f"{sandbox.repository()}::" + archive_names(sandbox)[-1]],
                                 env=sandbox.env, capture_output=True, text=True, check=True).stdout
@@ -1121,7 +1118,7 @@ def test_store_within_refuses_a_file_name_holding_a_carriage_return(sandbox: San
     name = "cr\rname.txt"
     (sandbox.source / name).write_text("x\n")
     plain = (sandbox.source / CONFIG).read_text()
-    (sandbox.source / CONFIG).write_text(plain + "STORE_WITHIN=1\n")
+    set_toml(sandbox.source / CONFIG, STORE_WITHIN="1")
     result = sandbox.run("store")
     assert result.returncode != 0 and "cr\\rname.txt" in result.stderr and "carriage return" in result.stderr, result
     assert archive_names(sandbox) == []

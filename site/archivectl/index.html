@@ -100,9 +100,9 @@ its passphrase in pass. initialise is an alias.</p>
 </dd>
 </dl>
 <h3 id="include">archivectl include [-n] &lt;path&gt;...</h3>
-<p>Add each <code>&lt;path&gt;</code> to the <code>INCLUDE</code> lines
+<p>Add each <code>&lt;path&gt;</code> to the <code>INCLUDE</code> array
 of the manifest, <code>.archivectl</code>, and drop it from its
-<code>EXCLUDE</code> lines. Only the manifest is read or written. A path
+<code>EXCLUDE</code> array. Only the manifest is read or written. A path
 inside the source narrows what store archives to the included paths; one
 outside it is written absolute and stored beside the source.</p>
 <dl>
@@ -112,9 +112,9 @@ outside it is written absolute and stored beside the source.</p>
 </dd>
 </dl>
 <h3 id="exclude">archivectl exclude [-n] &lt;path&gt;...</h3>
-<p>Add each <code>&lt;path&gt;</code> to the <code>EXCLUDE</code> lines
+<p>Add each <code>&lt;path&gt;</code> to the <code>EXCLUDE</code> array
 of the manifest, <code>.archivectl</code>, and drop it from its
-<code>INCLUDE</code> lines. Only the manifest is read or written. A path
+<code>INCLUDE</code> array. Only the manifest is read or written. A path
 outside the source is written absolute.</p>
 <dl>
 <dt><strong>-n</strong>, <strong>--dry-run</strong></dt>
@@ -130,8 +130,8 @@ every host stores the same relative paths; a path included from outside
 the source is stored by its absolute path, less the leading
 <code>/</code>, whole but for the <code>EXCLUDE</code> paths, as
 <code>.archivectlignore</code> is the source's. With
-<code>STORE_WITHIN=&lt;days&gt;</code> in the config, only files changed
-within that many days are stored (find <code>-mtime</code>), and
+<code>STORE_WITHIN</code> set in the config, only files changed within
+that many days are stored (find <code>-mtime</code>), and
 <code>.archivectlignore</code> is not read.</p>
 <dl>
 <dt><strong>-n</strong>, <strong>--dry-run</strong></dt>
@@ -169,7 +169,7 @@ within that many days are stored (find <code>-mtime</code>), and
 <p>One record per file of the logical archive, the newest each host
 stored: path, host, archive, mtime, size, sha256, and yes when the file
 here has that content, else no. Content one host has twice is shown
-once. With no filter, this host's <code>FILTER</code> lines select, else
+once. With no filter, this host's <code>FILTER</code> rules select, else
 every file.</p>
 <p>archives prints one record per archive, oldest first: number, date,
 size, files, the size deleting it frees, and its comment. entries prints
@@ -233,7 +233,7 @@ days.</p>
 &lt;size&gt;] [&lt;path&gt;...]</h3>
 <p>Extract the newest version of each file the filters select, whichever
 host stored it, into the source, or the paths given or piped in, as list
-prints them. With no filter, this host's <code>FILTER</code> lines
+prints them. With no filter, this host's <code>FILTER</code> rules
 select. A path two hosts stored with different content is written twice,
 the newest at its name and the other at
 <code>&lt;name&gt;.&lt;host&gt;</code>; a file here whose content the
@@ -271,11 +271,11 @@ days.</p>
 &lt;days&gt;d] [--older &lt;days&gt;d] [--max &lt;size&gt;]
 [&lt;path&gt;...]</h3>
 <p>Delete the files here at or below the paths given or piped in, as
-list prints them, or with none, the files the <code>FILTER</code> lines
+list prints them, or with none, the files the <code>FILTER</code> rules
 of this host leave out; with filter options, those they leave out. A
 file is deleted only when its SHA-256 equals one the index holds for its
 path; any other is kept. With neither paths nor filters nor
-<code>FILTER</code> lines it does nothing.</p>
+<code>FILTER</code> rules it does nothing.</p>
 <dl>
 <dt><strong>-n</strong>, <strong>--dry-run</strong></dt>
 <dd>

@@ -90,7 +90,7 @@ Make ``<path>``, or the current directory, a backup source with an encrypted Bor
 archivectl include [-n] <path>...
 ---------------------------------
 
-Add each ``<path>`` to the ``INCLUDE`` lines of the manifest, ``.archivectl``, and drop it from its ``EXCLUDE`` lines.
+Add each ``<path>`` to the ``INCLUDE`` array of the manifest, ``.archivectl``, and drop it from its ``EXCLUDE`` array.
 Only the manifest is read or written. A path inside the source narrows what store archives to the included paths; one
 outside it is written absolute and stored beside the source.
 
@@ -102,7 +102,7 @@ outside it is written absolute and stored beside the source.
 archivectl exclude [-n] <path>...
 ---------------------------------
 
-Add each ``<path>`` to the ``EXCLUDE`` lines of the manifest, ``.archivectl``, and drop it from its ``INCLUDE`` lines.
+Add each ``<path>`` to the ``EXCLUDE`` array of the manifest, ``.archivectl``, and drop it from its ``INCLUDE`` array.
 Only the manifest is read or written. A path outside the source is written absolute.
 
 **-n**, **--dry-run**
@@ -116,7 +116,7 @@ archivectl store [-n] [--stats] [-m <text>] [--human-readable]
 Store what the manifest includes, less what it excludes, as a new archive of this host, and print its record. borg
 runs in the source, so every host stores the same relative paths; a path included from outside the source is stored by
 its absolute path, less the leading ``/``, whole but for the ``EXCLUDE`` paths, as ``.archivectlignore`` is the
-source's. With ``STORE_WITHIN=<days>`` in the config, only files changed within that many days are stored (find
+source's. With ``STORE_WITHIN`` set in the config, only files changed within that many days are stored (find
 ``-mtime``), and ``.archivectlignore`` is not read.
 
 **-n**, **--dry-run**
@@ -143,7 +143,7 @@ archivectl list [--human-readable] [--host <h>] [--within <days>d] [--older <day
 
 One record per file of the logical archive, the newest each host stored: path, host, archive, mtime, size, sha256, and
 yes when the file here has that content, else no. Content one host has twice is shown once. With no filter, this
-host's ``FILTER`` lines select, else every file.
+host's ``FILTER`` rules select, else every file.
 
 archives prints one record per archive, oldest first: number, date, size, files, the size deleting it frees, and its
 comment. entries prints the index: path, archive, host, mtime, size, sha256. config prints one record per directory
@@ -190,7 +190,7 @@ archivectl restore [-n] [--to <dir>] [--host <h>] [--within <days>d] [--older <d
 -----------------------------------------------------------------------------------------------------------------
 
 Extract the newest version of each file the filters select, whichever host stored it, into the source, or the paths
-given or piped in, as list prints them. With no filter, this host's ``FILTER`` lines select. A path two hosts stored
+given or piped in, as list prints them. With no filter, this host's ``FILTER`` rules select. A path two hosts stored
 with different content is written twice, the newest at its name and the other at ``<name>.<host>``; a file here whose
 content the index does not hold is kept and not overwritten.
 
@@ -218,9 +218,9 @@ archivectl release [-n] [--host <h>] [--within <days>d] [--older <days>d] [--max
 ----------------------------------------------------------------------------------------------------
 
 Delete the files here at or below the paths given or piped in, as list prints them, or with none, the files the
-``FILTER`` lines of this host leave out; with filter options, those they leave out. A file is deleted only when its
+``FILTER`` rules of this host leave out; with filter options, those they leave out. A file is deleted only when its
 SHA-256 equals one the index holds for its path; any other is kept. With neither paths nor filters nor ``FILTER``
-lines it does nothing.
+rules it does nothing.
 
 **-n**, **--dry-run**
    Report what would be deleted and delete nothing.

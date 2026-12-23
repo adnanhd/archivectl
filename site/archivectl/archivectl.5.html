@@ -40,11 +40,12 @@ ignore file for archivectl</p>
 directory it is to back up. Every other command of
 <strong>archivectl</strong>(1) finds the nearest one in the current
 directory or its parents, changes into the directory that holds it, and
-reads it with the shell's <strong>source</strong> builtin: the file is a
-bash script, run with the user's rights. A line that sets a variable
-other than the ones below ends the command with status 3 and names the
-nearest of them.</p>
-<p>These variables are read:</p>
+reads it as a TOML 1.0.0 file without tables, with Python's
+<strong>tomllib</strong> (Python 3.11 or later). Nothing in the file is
+run or expanded. A file that is not TOML, or that sets a key other than
+the ones below, ends the command with status 3; for an unknown key the
+nearest one is named.</p>
+<p>These keys are read, each a string:</p>
 <dl>
 <dt><strong>BORG_REPO</strong></dt>
 <dd>
@@ -90,19 +91,16 @@ as a newline.</p>
 </dd>
 </dl>
 <p>When no directory at or above the current one holds the file, the
-command ends with status 1; a file that leaves a required variable empty
-ends it with status 3. <strong>init</strong> writes every value quoted
-for the shell (<strong>printf %q</strong>), so that a
-<strong>$</strong>, a backquote or a space in a path stays part of
-it.</p>
+command ends with status 1; a file that leaves a required key unset or
+empty ends it with status 3. <strong>KEEP_WITHIN</strong> and
+<strong>STORE_WITHIN</strong> may be numbers.</p>
 <h2 id="manifest">MANIFEST</h2>
-<p>Three arrays of the file make the manifest.</p>
+<p>Three arrays of strings make the manifest.</p>
 <dl>
 <dt><strong>INCLUDE</strong></dt>
 <dd>
 <p>The paths, relative to the source, <strong>store</strong> archives,
-one line <strong>INCLUDE+=(&lt;path&gt;)</strong> each, as
-<strong>archivectl include</strong> writes it; with none, the whole
+as <strong>archivectl include</strong> adds them; with none, the whole
 source. A path outside the source is written absolute and archived
 beside the source, by its absolute path less the leading
 <strong>/</strong>, whole but for the <strong>EXCLUDE</strong> paths:
@@ -110,15 +108,14 @@ the ignore file is the source's.</p>
 </dd>
 <dt><strong>EXCLUDE</strong></dt>
 <dd>
-<p>The paths <strong>store</strong> leaves out,
-<strong>EXCLUDE+=(&lt;path&gt;)</strong> each, as <strong>archivectl
-exclude</strong> writes it; one outside the source is written
+<p>The paths <strong>store</strong> leaves out, as <strong>archivectl
+exclude</strong> adds them; one outside the source is written
 absolute.</p>
 </dd>
 <dt><strong>FILTER</strong></dt>
 <dd>
-<p>The view each host keeps, one line <strong>FILTER+=('&lt;host&gt;
-path=&lt;path&gt; within=&lt;days&gt;d max=&lt;size&gt;')</strong> per
+<p>The view each host keeps, one string <strong>&lt;host&gt;
+path=&lt;path&gt; within=&lt;days&gt;d max=&lt;size&gt;</strong> per
 rule, every part after the host optional and <strong>path=</strong>
 given any number of times; any other word ends the command with status 3
 and names the nearest. A file is in a host's view when one of its rules
@@ -127,8 +124,10 @@ them when given no filter, and <strong>release</strong> deletes what
 they leave out.</p>
 </dd>
 </dl>
-<p>The lines are plain bash, so that the file stays one any shell can
-source.</p>
+<p><strong>include</strong> and <strong>exclude</strong> write an array
+they change one string a line and keep the lines of it that are
+comments; a comment behind a string is not kept. A path that is not
+UTF-8 cannot be written into a TOML file, and they refuse it.</p>
 <h2 id="ignore-file">IGNORE FILE</h2>
 <p><em>.archivectlignore</em> beside <em>.archivectl</em> lists what
 <strong>store</strong> leaves out, one pattern a line, read as
@@ -145,14 +144,15 @@ Without the file the patterns are <strong>.cache</strong>,
 out.</p>
 <h2 id="examples">EXAMPLES</h2>
 <pre><code># Backup repository configuration for /srv/data/papers
-SOURCE_DIR=./
-BORG_REPO=/srv/borg/srv__data__papers
-BORG_PASSCOMMAND=pass\ show\ \&#39;archivectl/srv__data__papers\&#39;
-INCLUDE+=(notes)
-INCLUDE+=(papers)
-EXCLUDE+=(papers/tmp)
-FILTER+=(&#39;host1 path=papers within=30d max=1G&#39;)
-FILTER+=(&#39;host2&#39;)</code></pre>
+SOURCE_DIR = &quot;./&quot;
+BORG_REPO = &quot;/srv/borg/srv__data__papers&quot;
+BORG_PASSCOMMAND = &quot;pass show &#39;archivectl/srv__data__papers&#39;&quot;
+INCLUDE = [
+    &quot;notes&quot;,
+    &quot;papers&quot;,
+]
+EXCLUDE = [&quot;papers/tmp&quot;]
+FILTER = [&quot;host1 path=papers within=30d max=1G&quot;, &quot;host2&quot;]</code></pre>
 <pre><code># .archivectlignore
 .cache
 node_modules

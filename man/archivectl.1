@@ -69,9 +69,9 @@ Keep the passphrase out of pass.
 Keep the passphrase of an older source in pass.
 .PD
 .SS archivectl include [\-n] <path>...
-Add each \f[CR]<path>\f[R] to the \f[CR]INCLUDE\f[R] lines of the
+Add each \f[CR]<path>\f[R] to the \f[CR]INCLUDE\f[R] array of the
 manifest, \f[CR].archivectl\f[R], and drop it from its
-\f[CR]EXCLUDE\f[R] lines.
+\f[CR]EXCLUDE\f[R] array.
 Only the manifest is read or written.
 A path inside the source narrows what store archives to the included
 paths; one outside it is written absolute and stored beside the source.
@@ -81,9 +81,9 @@ paths; one outside it is written absolute and stored beside the source.
 Report what would be written and write nothing.
 .PD
 .SS archivectl exclude [\-n] <path>...
-Add each \f[CR]<path>\f[R] to the \f[CR]EXCLUDE\f[R] lines of the
+Add each \f[CR]<path>\f[R] to the \f[CR]EXCLUDE\f[R] array of the
 manifest, \f[CR].archivectl\f[R], and drop it from its
-\f[CR]INCLUDE\f[R] lines.
+\f[CR]INCLUDE\f[R] array.
 Only the manifest is read or written.
 A path outside the source is written absolute.
 .PD 0
@@ -98,7 +98,7 @@ borg runs in the source, so every host stores the same relative paths; a
 path included from outside the source is stored by its absolute path,
 less the leading \f[CR]/\f[R], whole but for the \f[CR]EXCLUDE\f[R]
 paths, as \f[CR].archivectlignore\f[R] is the source\(aqs.
-With \f[CR]STORE_WITHIN=<days>\f[R] in the config, only files changed
+With \f[CR]STORE_WITHIN\f[R] set in the config, only files changed
 within that many days are stored (find \f[CR]\-mtime\f[R]), and
 \f[CR].archivectlignore\f[R] is not read.
 .PD 0
@@ -138,7 +138,7 @@ One record per file of the logical archive, the newest each host stored:
 path, host, archive, mtime, size, sha256, and yes when the file here has
 that content, else no.
 Content one host has twice is shown once.
-With no filter, this host\(aqs \f[CR]FILTER\f[R] lines select, else
+With no filter, this host\(aqs \f[CR]FILTER\f[R] rules select, else
 every file.
 .PP
 archives prints one record per archive, oldest first: number, date,
@@ -188,7 +188,7 @@ Only number and date, from the cache, without borg.
 Extract the newest version of each file the filters select, whichever
 host stored it, into the source, or the paths given or piped in, as list
 prints them.
-With no filter, this host\(aqs \f[CR]FILTER\f[R] lines select.
+With no filter, this host\(aqs \f[CR]FILTER\f[R] rules select.
 A path two hosts stored with different content is written twice, the
 newest at its name and the other at \f[CR]<name>.<host>\f[R]; a file
 here whose content the index does not hold is kept and not overwritten.
@@ -214,11 +214,11 @@ Only the newest files, by mtime, up to \f[CR]<size>\f[R], as 1G.
 .PD
 .SS archivectl release [\-n] [\-\-host <h>] [\-\-within <days>d] [\-\-older <days>d] [\-\-max <size>] [<path>...]
 Delete the files here at or below the paths given or piped in, as list
-prints them, or with none, the files the \f[CR]FILTER\f[R] lines of this
+prints them, or with none, the files the \f[CR]FILTER\f[R] rules of this
 host leave out; with filter options, those they leave out.
 A file is deleted only when its SHA\-256 equals one the index holds for
 its path; any other is kept.
-With neither paths nor filters nor \f[CR]FILTER\f[R] lines it does
+With neither paths nor filters nor \f[CR]FILTER\f[R] rules it does
 nothing.
 .PD 0
 .TP 18n

@@ -5,8 +5,8 @@ show_help() {
 Usage:
   archivectl exclude [-n] <path>...
 
-Add each <path> to the EXCLUDE lines of the manifest, .archivectl, and drop
-it from its INCLUDE lines. Only the manifest is read or written. A path
+Add each <path> to the EXCLUDE array of the manifest, .archivectl, and drop
+it from its INCLUDE array. Only the manifest is read or written. A path
 outside the source is written absolute.
 
 Options:

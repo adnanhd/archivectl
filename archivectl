@@ -41,8 +41,9 @@ else
 fi
 source "$LIB_DIR/common.sh"
 source "$OWN_LIB_DIR/logical.sh"
-# the manifest lines of .archivectl, empty unless it sets them
+# the manifest arrays of .archivectl, empty unless it sets them
 INCLUDE=() EXCLUDE=() FILTER=()
+readonly ARRAY_KEYS=(INCLUDE EXCLUDE FILTER)
 # every key a .archivectl may set; require_config refuses any other
 readonly CONFIG_KEYS=(BORG_REPO BORG_PASSCOMMAND BORG_RSH SOURCE_DIR INCLUDE EXCLUDE FILTER KEEP_WITHIN STORE_WITHIN)
 # the commands, each run by the module of its name

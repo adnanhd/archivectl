@@ -6,7 +6,7 @@
 .. |lq| unicode:: U+201C
 .. |rq| unicode:: U+201D
 
-.. Written by hand from lib/common.sh (require_config, ignore_pattern, build_exclude_params) and libexec/archivectl/*.sh;
+.. Written by hand from lib/common.sh (require_config, CONFIG_PY, ignore_pattern, build_exclude_params) and libexec/archivectl/*.sh;
    keep it in step with them.
 
 NAME
@@ -25,11 +25,13 @@ DESCRIPTION
 
 **archivectl init** writes *.archivectl* into the directory it is to back up.
 Every other command of **archivectl**\ (1) finds the nearest one in the current directory or its parents, changes into
-the directory that holds it, and reads it with the shell's **source** builtin: the file is a bash script, run with the
-user's rights.
-A line that sets a variable other than the ones below ends the command with status 3 and names the nearest of them.
+the directory that holds it, and reads it as a TOML 1.0.0 file without tables, with Python's **tomllib** (Python 3.11 or
+later).
+Nothing in the file is run or expanded.
+A file that is not TOML, or that sets a key other than the ones below, ends the command with status 3; for an unknown
+key the nearest one is named.
 
-These variables are read:
+These keys are read, each a string:
 
 **BORG_REPO**
    The Borg repository, a local path or an **ssh://** or scp-style URL.
@@ -59,33 +61,33 @@ These variables are read:
    It refuses a changed file whose name holds a carriage return, which borg would read as a newline.
 
 When no directory at or above the current one holds the file, the command ends with status 1; a file that leaves a
-required variable empty ends it with status 3.
-**init** writes every value quoted for the shell (**printf %q**), so that a **$**, a backquote or a space in a path
-stays part of it.
+required key unset or empty ends it with status 3.
+**KEEP_WITHIN** and **STORE_WITHIN** may be numbers.
 
 MANIFEST
 ========
 
-Three arrays of the file make the manifest.
+Three arrays of strings make the manifest.
 
 **INCLUDE**
-   The paths, relative to the source, **store** archives, one line **INCLUDE+=(<path>)** each, as **archivectl
-   include** writes it; with none, the whole source.
+   The paths, relative to the source, **store** archives, as **archivectl include** adds them; with none, the whole
+   source.
    A path outside the source is written absolute and archived beside the source, by its absolute path less the leading
    **/**, whole but for the **EXCLUDE** paths: the ignore file is the source's.
 
 **EXCLUDE**
-   The paths **store** leaves out, **EXCLUDE+=(<path>)** each, as **archivectl exclude** writes it; one outside the
-   source is written absolute.
+   The paths **store** leaves out, as **archivectl exclude** adds them; one outside the source is written absolute.
 
 **FILTER**
-   The view each host keeps, one line **FILTER+=('<host> path=<path> within=<days>d max=<size>')** per rule, every
-   part after the host optional and **path=** given any number of times; any other word ends the command with status 3
-   and names the nearest.
+   The view each host keeps, one string **<host> path=<path> within=<days>d max=<size>** per rule, every part after the
+   host optional and **path=** given any number of times; any other word ends the command with status 3 and names the
+   nearest.
    A file is in a host's view when one of its rules selects it; **list** and **restore** select by them when given no
    filter, and **release** deletes what they leave out.
 
-The lines are plain bash, so that the file stays one any shell can source.
+**include** and **exclude** write an array they change one string a line and keep the lines of it that are comments; a
+comment behind a string is not kept.
+A path that is not UTF-8 cannot be written into a TOML file, and they refuse it.
 
 IGNORE FILE
 ===========
@@ -103,14 +105,15 @@ EXAMPLES
 ::
 
     # Backup repository configuration for /srv/data/papers
-    SOURCE_DIR=./
-    BORG_REPO=/srv/borg/srv__data__papers
-    BORG_PASSCOMMAND=pass\ show\ \'archivectl/srv__data__papers\'
-    INCLUDE+=(notes)
-    INCLUDE+=(papers)
-    EXCLUDE+=(papers/tmp)
-    FILTER+=('host1 path=papers within=30d max=1G')
-    FILTER+=('host2')
+    SOURCE_DIR = "./"
+    BORG_REPO = "/srv/borg/srv__data__papers"
+    BORG_PASSCOMMAND = "pass show 'archivectl/srv__data__papers'"
+    INCLUDE = [
+        "notes",
+        "papers",
+    ]
+    EXCLUDE = ["papers/tmp"]
+    FILTER = ["host1 path=papers within=30d max=1G", "host2"]
 
 ::
 

@@ -12,7 +12,7 @@ Usage:
 One record per file of the logical archive, the newest each host
 stored: path, host, archive, mtime, size, sha256, and yes when the file
 here has that content, else no. Content one host has twice is shown
-once. With no filter, this host's FILTER lines select, else every file.
+once. With no filter, this host's FILTER rules select, else every file.
 
 archives prints one record per archive, oldest
 first: number, date, size, files, the size deleting it frees, and its

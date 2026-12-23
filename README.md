@@ -19,7 +19,7 @@ make install PREFIX=/usr DESTDIR=pkg    # into a package
 `PREFIX/lib/archivectl`, the bash, fish and zsh completions under `PREFIX/share`, and the man pages `archivectl(1)`
 and `archivectl(5)`.
 
-It needs bash and borg, and pass unless `init --no-pass`. Run from the checkout, `archivectl` uses
+It needs bash, Python 3.11 or later and borg, and pass unless `init --no-pass`. Run from the checkout, `archivectl` uses
 `libexec/archivectl/` and `lib/` next to it. `lib` is the backuplib submodule.
 
 ## Usage
@@ -32,7 +32,7 @@ archivectl exclude papers/tmp                         # and one it leaves out
 archivectl store -m "end of term"                     # a new archive of this host
 archivectl list --within 30d                          # each file any host changed in the last 30 days
 archivectl restore --host laptop --max 1G             # the newest 1G of what host laptop stored
-archivectl release -n                                 # what this host's FILTER lines leave out, to delete here
+archivectl release -n                                 # what this host's FILTER rules leave out, to delete here
 archivectl status                                     # the source, its repository, how many, how big
 
 # a repository reached with its own ssh key; init keeps BORG_RSH in .archivectl
@@ -53,7 +53,7 @@ archivectl list archives --older 90 | archivectl delete -n    # the archives old
 | Command | What it does |
 | --- | --- |
 | `init [-n] [--repo URL] [--no-pass] [--store-passphrase] [PATH]` | Make PATH, or the current directory, a source with an encrypted Borg repository, its passphrase kept in pass |
-| `include [-n] PATH...`, `exclude [-n] PATH...` | Add paths to the `INCLUDE` or `EXCLUDE` lines of the manifest, `.archivectl`, and drop them from the other |
+| `include [-n] PATH...`, `exclude [-n] PATH...` | Add paths to the `INCLUDE` or `EXCLUDE` array of the manifest, `.archivectl`, and drop them from the other |
 | `store [-n] [--stats] [-m TEXT] [--human-readable]` | Store what the manifest includes, less what it excludes, as a new archive of this host, and print its record |
 | `list [FILTER...] [--human-readable] [PATH...]` | One record per file of the logical archive: path, host, archive, mtime, size, sha256, and `yes` when the file here has that content, else `no` |
 | `list archives [--human-readable] [--older N] [--newer N] [--first N] [--last N] [--except-last N]` | One record per archive, oldest first: number, date, size, files, the size deleting it frees, comment |
@@ -109,22 +109,20 @@ lines select, or else every file.
 | `--max SIZE` | Only the newest files, by mtime, up to SIZE, as `1G` | Keeps those |
 
 `release` deletes the files at or below the paths given or piped in; else, with filters, what they leave out, or else
-what this host's `FILTER` lines leave out. With neither paths nor filters nor `FILTER` lines it does nothing.
+what this host's `FILTER` rules leave out. With neither paths nor filters nor `FILTER` rules it does nothing.
 
 ## Configuration
 
-`init` writes `.archivectl` into the source, a bash file that every other command reads from the nearest directory
-at or above the current one.
+`init` writes `.archivectl` into the source, a TOML file that every other command reads from the nearest directory
+at or above the current one. Nothing in it is run or expanded.
 
-```sh
-SOURCE_DIR=./
-BORG_REPO=/srv/backup/borg/srv__data__papers
-BORG_PASSCOMMAND=pass\ show\ \'archivectl/srv__data__papers\'
-INCLUDE+=(notes)
-INCLUDE+=(papers)
-EXCLUDE+=(papers/tmp)
-FILTER+=('laptop path=papers within=30d max=1G')
-FILTER+=('server1')
+```toml
+SOURCE_DIR = "./"
+BORG_REPO = "/srv/backup/borg/srv__data__papers"
+BORG_PASSCOMMAND = "pass show 'archivectl/srv__data__papers'"
+INCLUDE = ["notes", "papers"]
+EXCLUDE = ["papers/tmp"]
+FILTER = ["laptop path=papers within=30d max=1G", "server1"]
 ```
 
 | Key | Effect |
@@ -133,9 +131,9 @@ FILTER+=('server1')
 | `BORG_REPO` | The repository, a path or an `ssh://` or `user@host:path` URL: `$BORG_BACKUP_ROOT/<name>`, or what `--repo` gave |
 | `BORG_PASSCOMMAND` | The command that prints the passphrase, `pass show archivectl/<name>` as `init` writes it |
 | `BORG_RSH` | What borg runs instead of ssh; `init` keeps the one set in its environment for a repository on another host |
-| `INCLUDE+=(PATH)` | A path `store` archives, as `include` writes it; with none, the whole source |
-| `EXCLUDE+=(PATH)` | A path `store` leaves out, as `exclude` writes it |
-| `FILTER+=('HOST path=P within=Nd max=SIZE')` | The view HOST keeps; every part after the host is optional, and `path=` may come any number of times |
+| `INCLUDE = ["PATH", ...]` | The paths `store` archives, as `include` adds them; with none, the whole source |
+| `EXCLUDE = ["PATH", ...]` | The paths `store` leaves out, as `exclude` adds them |
+| `FILTER = ["HOST path=P within=Nd max=SIZE", ...]` | The view HOST keeps; every part after the host is optional, and `path=` may come any number of times |
 | `KEEP_WITHIN` | The borg interval `prune` keeps, as `10y`, `6m` or `30d`; default `10y` |
 | `STORE_WITHIN` | A number of days: `store` then stores only the files changed within them, as `find -mtime` finds them, and does not read `.archivectlignore` |
 
@@ -143,7 +141,7 @@ A path outside the source is written absolute. `store` archives such an `INCLUDE
 path less the leading `/`, whole but for the `EXCLUDE` paths, since the ignore file is the source's.
 
 A line that sets any other variable, or a `FILTER` word other than these, ends the run with status 3 and names the
-nearest key or word. `init` writes every value quoted for the shell (`printf %q`).
+nearest key or word. The file is TOML, read by Python 3.11 or later; nothing in it is run or expanded.
 
 The keys of the config file and the directories archivectl keeps, with the default and effect of each, are listed
 in the pages Configuration and Environment of the archivectl documentation; `archivectl list config` prints the

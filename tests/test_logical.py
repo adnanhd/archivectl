@@ -5,6 +5,7 @@ import hashlib
 import os
 import shutil
 import subprocess
+import tomllib
 import time
 from pathlib import Path
 
@@ -12,7 +13,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from conftest import TOOL, Sandbox
+from conftest import TOOL, Sandbox, set_toml
 
 
 def write(path: Path, text: str, age_days: float = 0) -> None:
@@ -293,16 +294,14 @@ def test_a_rebuilt_index_equals_the_cached_one(two_hosts: tuple[Sandbox, Path]) 
     assert cache() == cached
 
 
-def test_include_and_exclude_edit_the_manifest_and_it_still_sources(sandbox: Sandbox) -> None:
+def test_include_and_exclude_edit_the_manifest_and_it_stays_toml(sandbox: Sandbox) -> None:
     sandbox.initialise()
     write(sandbox.source / "keep" / "k", "k\n")
     write(sandbox.source / "keep" / "tmp" / "t", "t\n")
     as_host(sandbox, "ha", "include", "keep")
     as_host(sandbox, "ha", "exclude", "keep/tmp")
-    script = 'source .archivectl && printf "%s\\n" "${INCLUDE[@]}" "--" "${EXCLUDE[@]}"'
-    out = subprocess.run(["bash", "-c", script], cwd=sandbox.source, capture_output=True, text=True,
-                         check=True).stdout
-    assert out == "keep\n--\nkeep/tmp\n"
+    manifest = tomllib.loads((sandbox.source / ".archivectl").read_text())
+    assert (manifest["INCLUDE"], manifest["EXCLUDE"]) == (["keep"], ["keep/tmp"])
     as_host(sandbox, "ha", "store")
     paths = {row[0] for row in records(as_host(sandbox, "ha", "list").stdout)}
     assert paths == {"keep/k"}
@@ -315,10 +314,8 @@ def test_a_path_included_from_outside_is_stored_beside_the_source(sandbox: Sandb
     write(outside / "skip" / "s", "s\n")
     as_host(sandbox, "ha", "include", "../outside")
     as_host(sandbox, "ha", "exclude", str(outside / "skip"))
-    script = 'source .archivectl && printf "%s\\n" "${INCLUDE[@]}" "--" "${EXCLUDE[@]}"'
-    out = subprocess.run(["bash", "-c", script], cwd=sandbox.source, capture_output=True, text=True,
-                         check=True).stdout
-    assert out == f"{outside}\n--\n{outside / 'skip'}\n"
+    manifest = tomllib.loads((sandbox.source / ".archivectl").read_text())
+    assert (manifest["INCLUDE"], manifest["EXCLUDE"]) == ([str(outside)], [str(outside / "skip")])
     assert "outside/cipher" in as_host(sandbox, "ha", "store", "-n").stderr
     assert sandbox.run_ok("list", "archives").stdout == ""
     as_host(sandbox, "ha", "store")
@@ -330,8 +327,7 @@ def test_a_path_included_from_outside_is_stored_beside_the_source(sandbox: Sandb
 
 def test_filter_lines_select_this_hosts_view(two_hosts: tuple[Sandbox, Path]) -> None:
     box, _ = two_hosts
-    with (box.source / ".archivectl").open("a") as config:
-        config.write("FILTER+=('ha path=d')\n")
+    set_toml(box.source / ".archivectl", FILTER=["ha path=d"])
     as_host(box, "ha", "release")
     assert not (box.source / "a.txt").exists()
     assert (box.source / "d" / "f").exists()
@@ -373,8 +369,7 @@ def test_list_older_reads_back_into_release(ages: list[int], cut: int, changed: 
 
 def test_store_within_leaves_older_files_out(sandbox: Sandbox) -> None:
     sandbox.initialise()
-    with (sandbox.source / ".archivectl").open("a") as config:
-        config.write("STORE_WITHIN=30\n")
+    set_toml(sandbox.source / ".archivectl", STORE_WITHIN="30")
     write(sandbox.source / "old", "old\n", age_days=40)
     write(sandbox.source / "new", "new\n", age_days=1)
     as_host(sandbox, "ha", "store")

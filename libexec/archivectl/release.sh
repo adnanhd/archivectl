@@ -6,10 +6,10 @@ Usage:
   archivectl release [-n] [--host <h>] [--within <days>d] [--older <days>d] [--max <size>] [<path>...]
 
 Delete the files here at or below the paths given or piped in, as list
-prints them, or with none, the files the FILTER lines of this host leave
+prints them, or with none, the files the FILTER rules of this host leave
 out; with filter options, those they leave out. A file is deleted only
 when its SHA-256 equals one the index holds for its path; any other is
-kept. With neither paths nor filters nor FILTER lines it does nothing.
+kept. With neither paths nor filters nor FILTER rules it does nothing.
 
 Options:
   -n, --dry-run     Report what would be deleted and delete nothing.

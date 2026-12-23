@@ -10,7 +10,7 @@ of this host, and print its record. borg runs in the source, so every
 host stores the same relative paths; a path included from outside the
 source is stored by its absolute path, less the leading /, whole but for
 the EXCLUDE paths, as .archivectlignore is the source's. With
-STORE_WITHIN=<days> in the config, only files changed within that many
+STORE_WITHIN set in the config, only files changed within that many
 days are stored (find -mtime), and .archivectlignore is not read.
 
 Options:

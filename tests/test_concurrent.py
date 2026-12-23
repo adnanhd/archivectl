@@ -7,6 +7,7 @@ import shlex
 import shutil
 import signal
 import subprocess
+import tomllib
 import time
 from pathlib import Path
 from typing import Callable
@@ -185,8 +186,8 @@ def test_includes_and_excludes_at_once_keep_every_line(sandbox: Sandbox) -> None
     open_gate(sandbox, "manifest")
     results = [finish(first)] + [finish(run) for run in others]
     assert [result.returncode for result in results] == [0] * 4
-    lines = (sandbox.source / CONFIG).read_text().splitlines()
-    assert {"INCLUDE+=(p)", "INCLUDE+=(q)", "EXCLUDE+=(r)", "INCLUDE+=(s)"} <= set(lines), lines
+    manifest = tomllib.loads((sandbox.source / CONFIG).read_text())
+    assert {"p", "q", "s"} == set(manifest["INCLUDE"]) and manifest["EXCLUDE"] == ["r"], manifest
     assert all(waited(result, str(sandbox.source / CONFIG)) for result in results[1:])
 
 

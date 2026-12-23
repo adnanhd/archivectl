@@ -5,8 +5,8 @@ show_help() {
 Usage:
   archivectl include [-n] <path>...
 
-Add each <path> to the INCLUDE lines of the manifest, .archivectl, and drop
-it from its EXCLUDE lines. Only the manifest is read or written. A path
+Add each <path> to the INCLUDE array of the manifest, .archivectl, and drop
+it from its EXCLUDE array. Only the manifest is read or written. A path
 inside the source narrows what store archives to the included paths; one
 outside it is written absolute and stored beside the source.
 

@@ -3,10 +3,13 @@ backup root, Borg base directory and source tree under $TMPDIR."""
 from __future__ import annotations
 
 import hashlib
+import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
+import tomllib
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
@@ -33,6 +36,16 @@ esac
 
 settings.register_profile("tools", deadline=None, suppress_health_check=[HealthCheck.too_slow])
 settings.load_profile("tools")
+
+
+def set_toml(path: Path, **keys: str | list[str]) -> None:
+    """Set KEYS in the TOML file PATH, each in place of the line that sets it, else at its end."""
+    text = path.read_text() if path.exists() else ""
+    for name, value in keys.items():
+        line = f"{name} = {json.dumps(value)}\n"
+        text, found = re.subn(rf"(?m)^{name} *=[^\n]*\n", lambda _: line, text)
+        text += "" if found else line
+    path.write_text(text)
 
 
 @dataclass
@@ -139,10 +152,8 @@ class Sandbox:
         self.run_ok("store")
 
     def config_value(self, name: str, directory: Path | None = None) -> str:
-        """NAME as the configuration of DIRECTORY (src) sets it, read the way the tool reads it."""
-        script = f'source {CONFIG} && printf %s "${name}"'
-        return subprocess.run(["bash", "-c", script], cwd=directory or self.source,
-                              capture_output=True, text=True, check=True).stdout
+        """NAME as the configuration of DIRECTORY (src) sets it, as tomllib, the reference reader, reads it."""
+        return str(tomllib.loads(((directory or self.source) / CONFIG).read_text())[name])
 
     def repository(self, directory: Path | None = None) -> Path:
         """The Borg repository of DIRECTORY (src)."""
